@@ -394,6 +394,25 @@ def test_fit_with_stub(fake_ultralytics, yolo_pairs, tmp_path):
     assert logs["dataset"]["images"] == 4
 
 
+def test_fit_relative_paths_resolve_against_cwd(fake_ultralytics, yolo_pairs, tmp_path,
+                                                monkeypatch):
+    """Регрессия: относительный save_model_path — project/data ultralytics
+    передаются абсолютными (иначе ultralytics резолвит их от своего глобального
+    runs_dir из ~/.config/Ultralytics/settings.json, а не от CWD)."""
+    monkeypatch.chdir(tmp_path)
+    net = lv.train(task="yolo_segmentation",
+                   train_img_dirs=[yolo_pairs / "images"],
+                   train_mask_dirs=[yolo_pairs / "masks"],
+                   device_id=-1, epochs=1)
+    net.fit(save_model_path="runs/best.pt")
+
+    kw = fake_ultralytics["train"]
+    assert Path(kw["project"]).is_absolute() and Path(kw["data"]).is_absolute()
+    assert (tmp_path / "runs" / "best.pt").is_file()
+    assert (tmp_path / "runs" / "yolo_runs" / "train" / "weights" / "best.pt").is_file()
+    assert (tmp_path / "runs" / "run_config.json").is_file()
+
+
 def test_predict_folder_with_stub(fake_ultralytics, tmp_path):
     """predict_folder(): бинарные маски PNG (объединение инстансов), счётчики."""
     inp = tmp_path / "in"

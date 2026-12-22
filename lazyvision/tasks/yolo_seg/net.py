@@ -291,8 +291,11 @@ class YoloSegNet(FastModel):
         img_dirs, mask_dirs, mask_suffix = self._resolve_data_dirs()
         from lazyvision.ml.datasets.yolo import masks_to_yolo_dataset
 
-        dataset_dir = (self.yolo_dataset_dir
-                       or resolved_model_path.parent / "yolo_dataset")
+        # Абсолютный путь: data.yaml с относительным `path:` ultralytics
+        # достроит от своего runs_dir, а не от CWD
+        dataset_dir = Path(
+            self.yolo_dataset_dir or resolved_model_path.parent / "yolo_dataset"
+        ).resolve()
         stats = masks_to_yolo_dataset(
             img_dirs,
             mask_dirs,
@@ -307,8 +310,10 @@ class YoloSegNet(FastModel):
         self._yolo_stats = stats
 
         # Артефакты ultralytics (weights, results.csv) — в подпапке рядом с весами:
-        # детерминированный путь best.pt и прозрачная локация для отладки
-        project_dir = resolved_model_path.parent / _RUNS_SUBDIR
+        # детерминированный путь best.pt и прозрачная локация для отладки.
+        # Абсолютный путь: относительный project ultralytics резолвит от своего
+        # runs_dir (~/.config/Ultralytics/settings.json), а не от CWD
+        project_dir = (resolved_model_path.parent / _RUNS_SUBDIR).resolve()
         self._yolo_run_dir = project_dir / "train"
         _t0 = time.monotonic()
         self.yolo_model.train(
@@ -443,8 +448,10 @@ class YoloSegNet(FastModel):
             "verbose": self.verbose,
         }
         if save_images:
+            # Абсолютный путь: относительный project ultralytics резолвит
+            # от своего runs_dir, а не от CWD (та же причина, что в fit())
             predict_kwargs.update({"save": True,
-                                   "project": str(resolved_out / "viz"),
+                                   "project": str((resolved_out / "viz").resolve()),
                                    "name": "predict"})
         results = self.yolo_model.predict(stream=True, **predict_kwargs)
 
