@@ -295,7 +295,9 @@ class SegmentationNet(OnnxExportMixin, InferenceMixin, FastModel):
             categories=self.coco_categories,
         )
         img_dirs: list[PathArg] = [Path(p) for p in stats["image_dirs"]]
-        mask_dirs: list[PathArg] = [Path(stats["masks_dir"])]
+        # mask_dirs зеркалит image_dirs (тот же порядок) — collect_pairs
+        # сопоставляет папки по индексу (zip)
+        mask_dirs: list[PathArg] = [Path(p) for p in stats["mask_dirs"]]
         logger.info(f"COCO: обучение по {len(img_dirs)} папке(ам) изображений, "
                     f"маски в {stats['masks_dir']}")
         return img_dirs, mask_dirs, MASK_SUFFIX

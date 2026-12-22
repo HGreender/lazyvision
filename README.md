@@ -108,6 +108,7 @@ net = lv.train(task="segmentation", coco_ann_file="data/ann.json",
                coco_categories=["dot", 2])
 
 # отрендеренные маски: data/coco_masks/<stem>_mask.png (coco_masks_dir=... — своё место);
+# подпапки file_name зеркалируются (томные датасеты: coco_masks/ARMS/024_mask.png);
 # lv.run("data/") тоже сработает — COCO опознаётся автоматически
 ```
 

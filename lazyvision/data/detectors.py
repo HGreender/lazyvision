@@ -130,7 +130,8 @@ class CocoDetector(FormatDetector):
 
     Опознаёт экспорты Roboflow/CVAT/аннотационных инструментов:
     ``_annotations.coco.json``, ``annotations.json``, ``instances_default.json``,
-    ``*.coco.json``. Изображения — в подпапке images/imgs/img или в корне.
+    ``*.coco.json``. Изображения — в подпапке images/imgs/img (в т.ч. на
+    уровень глубже: тома/выпуски — ``images/ARMS/002.jpg``) или в корне.
     Приоритет после MaskDirsDetector (10): папки с явными imgs/+masks/ важнее
     случайного JSON; до ImageFolderDetector (20) — иначе ``images/ + valid/``
     от Roboflow опозналась бы как «классификация».
@@ -164,9 +165,16 @@ class CocoDetector(FormatDetector):
     @staticmethod
     def _find_image_dir(root: Path) -> Path | None:
         for d in sorted(p for p in root.iterdir() if p.is_dir()):
-            if d.name.lower() in IMG_DIR_NAMES and images_in(d):
+            if d.name.lower() in IMG_DIR_NAMES and _has_images(d):
                 return d
         return root if images_in(root) else None
+
+
+def _has_images(directory: Path) -> bool:
+    """Изображения лежат прямо в папке или на уровень глубже (тома/выпуски —
+    экспорт вида ``images/ARMS/002.jpg``, Manga109)."""
+    return bool(images_in(directory)) or any(
+        images_in(sub) for sub in directory.iterdir() if sub.is_dir())
 
 
 def _is_coco_json(path: Path) -> bool:

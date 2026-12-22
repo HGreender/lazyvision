@@ -4,8 +4,11 @@ COCO (``images`` / ``annotations`` / ``categories``) — формат инста
 аннотаций, а библиотека решает бинарную сегментацию: аннотации каждого
 изображения рендерятся в одну бинарную маску — объединение сегментаций
 выбранных категорий. Отрендеренные маски (``<stem>_mask.png``, 0/255)
-складываются в отдельную папку, после чего весь существующий пайплайн
-(«collect_pairs», стратификация, тайлинг, сэмплеры) работает как обычно.
+складываются в отдельную папку, зеркалируя относительные подпапки
+``file_name`` у изображений (экспорт с томами — ``ARMS/024.jpg`` и
+``Kenichi/024.jpg`` — не перезаписывает маски друг друга), после чего
+весь существующий пайплайн («collect_pairs», стратификация, тайлинг,
+сэмплеры) работает как обычно.
 
 Поддерживаемые аннотации:
 
@@ -35,7 +38,8 @@ from lazyvision.paths import PathArg
 
 __all__ = ["MASK_SUFFIX", "coco_to_mask_pairs", "load_coco_ann"]
 
-#: Именование масок в выходной папке: ``<stem>_mask.png``
+#: Именование масок: ``<stem>_mask.png``; относительная подпапка ``file_name``
+#: зеркалируется внутри выходной папки (защита от коллизий имён страниц в томах)
 MASK_SUFFIX = "_mask"
 
 #: Подпапки с изображениями в экспортах аннотационных инструментов
@@ -178,7 +182,10 @@ def coco_to_mask_pairs(ann_file: PathArg,
     Каждому изображению рендерится одна бинарная маска — объединение
     сегментаций всех аннотаций выбранных категорий (формат инстанс-разметки
     сворачивается в бинарную сегментацию). Маски сохраняются как
-    ``<stem>_mask.png`` (0/255).
+    ``<stem>_mask.png`` (0/255), относительная подпапка ``file_name``
+    зеркалируется внутри выходной папки — имена страниц, повторяющиеся
+    в разных папках (``ARMS/024.jpg`` и ``Kenichi/024.jpg``), не
+    перезаписывают маски друг друга.
 
     Args:
         ann_file: путь к COCO JSON (images/annotations/categories).
@@ -191,7 +198,9 @@ def coco_to_mask_pairs(ann_file: PathArg,
 
     Returns:
         (samples, stats): список пар (img_path, mask_path) и статистика
-        рендеринга (счётчики, ``image_dirs``, ``masks_dir``).
+        рендеринга (счётчики, ``image_dirs``, ``mask_dirs``, ``masks_dir``;
+        ``mask_dirs`` зеркалит ``image_dirs`` — списки сопоставляются
+        по индексу, как требует ``collect_pairs``).
 
     Raises:
         FileNotFoundError: файл аннотаций не найден.
@@ -236,6 +245,7 @@ def coco_to_mask_pairs(ann_file: PathArg,
     missing_images = 0
     missing_meta = 0
     image_dirs: list[str] = []  # уникальные, в порядке появления
+    mask_dirs: list[str] = []   # зеркалит image_dirs (тот же порядок) — для zip в collect_pairs
     for img_id, anns in anns_by_image.items():
         img_meta = images_by_id.get(img_id)
         if img_meta is None or not img_meta.get("file_name"):
@@ -258,13 +268,22 @@ def coco_to_mask_pairs(ann_file: PathArg,
                 combined = np.maximum(combined, decoded)
 
         stem = Path(file_name).stem
-        mask_path = masks_dir / f"{stem}{MASK_SUFFIX}.png"
+        # Зеркалим относительную подпапку file_name в масках: имена страниц
+        # повторяются между томами (ARMS/024.jpg и Kenichi/024.jpg) — плоская
+        # папка перезаписала бы маски друг друга
+        subdirs = [p for p in Path(file_name).parent.parts
+                   if p not in (".", "..", "/", os.sep)]
+        mask_path = masks_dir.joinpath(*subdirs) / f"{stem}{MASK_SUFFIX}.png"
+        mask_path.parent.mkdir(parents=True, exist_ok=True)
         if not cv2.imwrite(str(mask_path), combined):
             logger.warning(f"COCO: не удалось записать маску {mask_path} — пропущено")
             continue
         parent = str(img_path.parent)
         if parent not in image_dirs:
             image_dirs.append(parent)
+        mask_parent = str(mask_path.parent)
+        if mask_parent not in mask_dirs:
+            mask_dirs.append(mask_parent)
         samples.append((str(img_path), str(mask_path)))
 
     stats: dict[str, Any] = {
@@ -276,6 +295,7 @@ def coco_to_mask_pairs(ann_file: PathArg,
         "missing_image_meta": missing_meta,
         "categories": "all" if allowed is None else sorted(allowed),
         "image_dirs": image_dirs,
+        "mask_dirs": mask_dirs,
         "masks_dir": str(masks_dir),
     }
     logger.info(

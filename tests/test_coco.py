@@ -14,7 +14,8 @@ import pytest
 import lazyvision as lv
 from lazyvision.config import TrainConfig
 from lazyvision.data import detect_data
-from lazyvision.ml.datasets.coco import coco_to_mask_pairs
+from lazyvision.ml.datasets.coco import MASK_SUFFIX, coco_to_mask_pairs
+from lazyvision.ml.datasets.pairing import collect_pairs
 
 SIZE = 32
 
@@ -253,6 +254,102 @@ def test_coco_default_masks_dir_next_to_ann(coco_folder):
 
 
 # --- интеграция: обучение и конфиг -------------------------------------------
+
+@pytest.fixture
+def coco_books(tmp_path):
+    """Тома с одинаковыми именами страниц (структура Manga109):
+    ARMS/024.jpg + Kenichi/024.jpg; RLE: у ARMS левая половина, у Kenichi — правая."""
+    root = tmp_path / "books"
+    for book, seed in (("ARMS", 1), ("Kenichi", 2)):
+        (root / "images" / book).mkdir(parents=True)
+        _write_img(root / "images" / book / "024.jpg", seed=seed)
+    ann = {
+        "images": [
+            {"id": 1, "file_name": "ARMS/024.jpg", "width": SIZE, "height": SIZE},
+            {"id": 2, "file_name": "Kenichi/024.jpg", "width": SIZE, "height": SIZE},
+        ],
+        "categories": [{"id": 1, "name": "obj"}],
+        "annotations": [
+            {"id": 1, "image_id": 1, "category_id": 1,
+             "segmentation": _rle_from_mask(_half_mask(0))},
+            {"id": 2, "image_id": 2, "category_id": 1,
+             "segmentation": _rle_from_mask(_half_mask(16))},
+        ],
+    }
+    (root / "annotations.json").write_text(json.dumps(ann), encoding="utf-8")
+    return root
+
+
+def _half_mask(x0: int, width: int = 16) -> np.ndarray:
+    """Бинарная маска: вертикальная полоса [x0, x0+width) — для coco_books."""
+    m = np.zeros((SIZE, SIZE), dtype=bool)
+    m[:, x0:x0 + width] = True
+    return m
+
+
+# --- тома с повторяющимися именами страниц (Manga109) --------------------------
+
+def test_coco_nested_books_no_collision(coco_books, tmp_path):
+    """Одинаковые имена страниц в разных томах не перезаписывают маски:
+    структура file_name зеркалируется внутри папки масок."""
+    out = tmp_path / "masks"
+    samples, stats = coco_to_mask_pairs(coco_books / "annotations.json",
+                                        image_dir=coco_books / "images",
+                                        output_dir=out)
+    files = sorted(p.relative_to(out).as_posix() for p in out.rglob("*.png"))
+    assert files == ["ARMS/024_mask.png", "Kenichi/024_mask.png"]
+
+    # mask_dirs зеркалит image_dirs — списки параллельны (collect_pairs делает zip)
+    assert stats["image_dirs"] == [str(coco_books / "images/ARMS"),
+                                   str(coco_books / "images/Kenichi")]
+    assert stats["mask_dirs"] == [str(out / "ARMS"), str(out / "Kenichi")]
+    assert len(stats["image_dirs"]) == len(stats["mask_dirs"])
+
+    # маска каждого тома пиксельно точна для себя
+    expected_arms = np.zeros((SIZE, SIZE), dtype=np.uint8)
+    expected_arms[:, :16] = 255
+    expected_ken = np.zeros((SIZE, SIZE), dtype=np.uint8)
+    expected_ken[:, 16:] = 255
+    by_book = {Path(img).parent.name: cv2.imread(mask, cv2.IMREAD_GRAYSCALE)
+               for img, mask in samples}
+    assert np.array_equal(by_book["ARMS"], expected_arms)
+    assert np.array_equal(by_book["Kenichi"], expected_ken)
+
+    # collect_pairs находит каждой картинке ЕЁ маску, пропусков нет
+    pairs, missing = collect_pairs(stats["image_dirs"], stats["mask_dirs"], [MASK_SUFFIX])
+    assert missing == 0 and len(pairs) == 2
+    book_by_img = {(Path(img).parent.name, Path(img).stem): Path(mask).parent.name
+                   for img, mask in pairs}
+    assert book_by_img == {("ARMS", "024"): "ARMS", ("Kenichi", "024"): "Kenichi"}
+
+
+def test_detect_coco_nested_books(coco_books):
+    """Автоопределение: изображения на уровень глубже (images/ARMS/024.jpg) —
+    томная структура распознаётся CocoDetector."""
+    spec = detect_data(coco_books)
+    assert spec.format == "coco"
+    assert spec.params["coco_ann_file"] == coco_books / "annotations.json"
+    assert spec.params["coco_image_dir"] == coco_books / "images"
+
+
+def test_train_nested_coco_books(coco_books, tiny_coco_model):
+    """Сквозной: обучение на томах с одинаковыми страницами — пары не путаются."""
+    net = lv.train(task="segmentation", model=tiny_coco_model, loss="dice_bce",
+                   coco_ann_file=str(coco_books / "annotations.json"),
+                   coco_image_dir=str(coco_books / "images"),
+                   image_size=(SIZE, SIZE), epochs=1, batch_size=2,
+                   device_id=-1, num_workers=0, verbose=False)
+    all_samples = list(net.train_dataset.samples)
+    all_samples += list(net.val_dataset.samples) if net.val_dataset else []
+    assert len(all_samples) == 2
+    for img, mask in all_samples:
+        # маска лежит взеркаленной подпапке своего тома
+        assert Path(mask).parent.name == Path(img).parent.name
+        assert Path(mask).name == "024_mask.png"
+    # маски отрендерены в coco_masks/<том>/ рядом с аннотациями
+    assert (coco_books / "coco_masks" / "ARMS" / "024_mask.png").is_file()
+    assert (coco_books / "coco_masks" / "Kenichi" / "024_mask.png").is_file()
+
 
 @pytest.fixture
 def tiny_coco_model():
