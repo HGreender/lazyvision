@@ -17,6 +17,7 @@ _LAZY_ATTRS = {
         "lazyvision.ml.datasets.split", "create_train_val_datasets_from_multiple_dirs"),
     "ClassDirsDataset": ("lazyvision.ml.datasets.classification", "ClassDirsDataset"),
     "coco_to_mask_pairs": ("lazyvision.ml.datasets.coco", "coco_to_mask_pairs"),
+    "masks_to_yolo_dataset": ("lazyvision.ml.datasets.yolo", "masks_to_yolo_dataset"),
 }
 
 __all__ = sorted(_LAZY_ATTRS)

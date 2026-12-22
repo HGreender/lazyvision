@@ -21,6 +21,8 @@ Smoke-проверка установки lazyvision.
     8.  Аугментация: применение к тестовой паре image+mask
     9.  Forward-прогон модели на CPU
     10. Функциональная проверка preprocessing.get_mask_bbox
+    11. COCO: JSON-аннотации → бинарные маски
+    12. YOLO-seg: бинарные маски → YOLO датасет (labels + data.yaml)
 
 Важно: при первом создании моделей скачиваются ImageNet-веса
 efficientnet-b4 (~60 МБ) — нужен интернет или уже заполненный кэш timm.
@@ -247,6 +249,34 @@ def _check_coco() -> str:
     return "полигон → маска 16x16"
 
 
+# ---------------------------------------------------------------------------
+# 12. YOLO-seg: бинарные маски → YOLO датасет (ultralytics не требуется)
+# ---------------------------------------------------------------------------
+def _check_yolo() -> str:
+    import tempfile
+
+    import cv2
+    import numpy as np
+
+    from lazyvision.ml.datasets.yolo import masks_to_yolo_dataset
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        (root / "images").mkdir()
+        (root / "masks").mkdir()
+        cv2.imwrite(str(root / "images" / "im.png"), np.zeros((16, 16, 3), dtype=np.uint8))
+        mask = np.zeros((16, 16), dtype=np.uint8)
+        mask[4:12, 4:12] = 255
+        cv2.imwrite(str(root / "masks" / "im_mask.png"), mask)
+        stats = masks_to_yolo_dataset([root / "images"], [root / "masks"],
+                                      root / "yolo_ds")
+        assert stats["instances"] == 1, f"instances={stats['instances']}"
+        label = (root / "yolo_ds" / "labels" / "train" / "im.txt")
+        assert label.is_file() or (root / "yolo_ds" / "labels" / "val" / "im.txt").is_file(), \
+            "label-файл не создан"
+        assert (root / "yolo_ds" / "data.yaml").is_file(), "data.yaml не создан"
+    return "маска → YOLO полигон + data.yaml"
+
+
 CHECKS: list[tuple[str, Callable[[], str | None]]] = [
     ("Импорт lazyvision", _check_import_package),
     ("Публичный API: SegmentationNet, SegmentationOptuna (+ alias'ы)", _check_public_api),
@@ -259,6 +289,7 @@ CHECKS: list[tuple[str, Callable[[], str | None]]] = [
     ("Forward-прогон efficientnetb4_unet на CPU", _check_forward),
     ("preprocessing.get_mask_bbox", _check_bbox),
     ("COCO: JSON-аннотации → бинарные маски", _check_coco),
+    ("YOLO-seg: бинарные маски → YOLO датасет", _check_yolo),
 ]
 
 

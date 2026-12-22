@@ -230,3 +230,9 @@ demo_outputs/
 
 # Дефолтная папка артефактов SegmentationNet.fit()
 lazy_data/
+
+# Веса моделей (скачанные ultralytics, сохранённые fit()) и YOLO-артефакты
+*.pt
+*.pth
+yolo_runs/
+yolo_dataset/

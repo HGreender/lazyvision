@@ -9,6 +9,10 @@ from .classification import (
 # segmentation и classification регистрируют себя в TASK_REGISTRY при импорте
 from .segmentation import SEGMENTATION_TASK, build_segmentation
 
+# yolo_seg — лёгкий модуль регистрации (ultralytics подгружается лениво,
+# extras [yolo]); TaskSpec регистрируется при импорте пакета
+from .yolo_seg import YOLO_SEGMENTATION_TASK, build_yolo_segmentation
+
 __all__ = [
     "TaskSpec",
     "SEGMENTATION_TASK",
@@ -17,4 +21,6 @@ __all__ = [
     "build_classification",
     "ClassificationNet",
     "ClassDirsDataset",
+    "YOLO_SEGMENTATION_TASK",
+    "build_yolo_segmentation",
 ]

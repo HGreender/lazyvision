@@ -4,11 +4,11 @@ import sys
 
 
 def test_import_package_without_torch_stack():
-    """Подпроцесс: после import lazyvision torch/cv2/albumentations не импортированы."""
+    """Подпроцесс: после import lazyvision torch/cv2/albumentations/ultralytics не импортированы."""
     code = (
         "import sys;"
         "import lazyvision;"
-        "heavy = [m for m in ('torch', 'cv2', 'albumentations', 'torchvision') "
+        "heavy = [m for m in ('torch', 'cv2', 'albumentations', 'torchvision', 'ultralytics') "
         "if m in sys.modules];"
         "assert not heavy, heavy"
     )

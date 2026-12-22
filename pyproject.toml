@@ -68,6 +68,14 @@ classify = [
 tune = [
     "optuna>=3.6.0",
 ]
+# YOLO-seg (задача "yolo_segmentation"): ultralytics со своим стеком
+# (torch/torchvision/opencv подтягиваются транзитивно); torch фиксируем
+# на минимуме seg-экстры, чтобы не получить слишком старый torch
+yolo = [
+    "ultralytics>=8.3.0",
+    "torch>=2.5.0",
+    "torchvision",
+]
 
 # Полный набор
 all = [
@@ -75,6 +83,7 @@ all = [
     "lazyvision[seg]",
     "lazyvision[classify]",
     "lazyvision[tune]",
+    "lazyvision[yolo]",
 ]
 
 # uv: группа dev-зависимостей (PEP 735) — единственный источник dev-зависимостей
@@ -136,6 +145,7 @@ module = [
     "mlflow.*",
     "pydicom.*",
     "pycocotools.*",
+    "ultralytics.*",
 ]
 ignore_missing_imports = true
 

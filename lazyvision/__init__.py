@@ -91,6 +91,7 @@ __all__ = [
     # задачи
     'ClassificationNet',
     'ClassDirsDataset',
+    'YoloSegNet',
     # инфраструктура
     'TrainConfig',
     'SegmentationConfig',
@@ -113,6 +114,7 @@ __all__ = [
 _LAZY_ATTRS = {
     "SegmentationNet": ("lazyvision.tasks.segmentation.net", "SegmentationNet"),
     "SegmentationOptuna": ("lazyvision.tasks.segmentation.optuna", "SegmentationOptuna"),
+    "YoloSegNet": ("lazyvision.tasks.yolo_seg.net", "YoloSegNet"),
     "SegmentationPredictor": ("lazyvision.inference", "SegmentationPredictor"),
     "ClassificationNet": ("lazyvision.tasks.classification", "ClassificationNet"),
     "ClassDirsDataset": ("lazyvision.ml.datasets.classification", "ClassDirsDataset"),

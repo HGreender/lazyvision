@@ -12,6 +12,7 @@
 pip install -e .            # лёгкое ядро (numpy+tqdm): реестры, фасад, конфиги
 pip install -e ".[seg]"     # + стек сегментации (torch, smp, albumentations, ...)
 pip install -e ".[classify]"# + стек классификации (torch, torchvision, ...)
+pip install -e ".[yolo]"    # + ultralytics (задача yolo_segmentation)
 pip install -e ".[tune]"    # + Optuna-тюнинг
 pip install -e ".[all]"     # всё сразу
 ```
@@ -133,10 +134,41 @@ clf.predict_image(img_rgb, top_k=3)
 clf.predict_folder("new_images/", output_dir="out/")
 ```
 
+### YOLO-seg (ultralytics)
+
+Инстанс-сегментация через ultralytics: бинарные маски в `fit()` автоматически
+конвертируются в YOLO-датасет (`labels/*.txt` + `data.yaml`), обучение и
+инференс — через `ultralytics.YOLO`:
+
+```python
+net = lv.train(task="yolo_segmentation",
+               train_img_dirs=["data/Raw"],
+               train_mask_dirs=["data/Mask"],
+               mask_suffix="_mask",
+               imgsz=640, epochs=50)
+net.fit(save_model_path="runs/yolo/best.pt")
+# рядом с весами: run_config.json, run_metadata.json,
+# yolo_dataset/ (собранная разметка), yolo_runs/train/ (results.csv, last.pt)
+
+# «магия весов»: task и параметры восстанавливаются из run_config.json
+lv.predict("runs/yolo/best.pt", "new_pages/", "out/")  # → бинарные маски <stem>_mask.png
+```
+
+- несколько пар `(img_dir, mask_dir)` = несколько классов (class_id — индекс
+  пары); имена классов — `class_names=["bubbles", "panels"]` (по умолчанию —
+  имена папок масок);
+- COCO-аннотации принимаются так же, как в segmentation
+  (`coco_ann_file="data/ann.json"` — рендер в маски → YOLO-датасет);
+- изображения без валидных контуров получают пустой label — негативные
+  сэмплы (фон) нужны обучению детектора;
+- ограничение: тайлинга нет — ultralytics сжимает кадр до `imgsz` (640
+  по умолчанию). Для огромных страниц (манга 30+ Мпикс) задайте `imgsz`
+  выше либо предварительно нарежьте страницы тайлами.
+
 ### Что вообще есть
 
 ```python
-lv.available("task")          # ['classification', 'segmentation']
+lv.available("task")          # ['classification', 'segmentation', 'yolo_segmentation']
 lv.available("model")         # зарегистрированные архитектуры
 lv.available("model", task="classification")  # только модели под задачу
 lv.available("loss")          # функции потерь
