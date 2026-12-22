@@ -97,6 +97,7 @@ __all__ = [
     'SegmentationConfig',
     'SegmentationPredictor',
     'Engine',
+    'plot_logs',
     'run_meta',
     'resolve_path',
     'resolve_path_list',
@@ -119,6 +120,7 @@ _LAZY_ATTRS = {
     "ClassificationNet": ("lazyvision.tasks.classification", "ClassificationNet"),
     "ClassDirsDataset": ("lazyvision.ml.datasets.classification", "ClassDirsDataset"),
     "Engine": ("lazyvision.engine", "Engine"),
+    "plot_logs": ("lazyvision.visualization.plots", "plot_logs"),
 }
 
 

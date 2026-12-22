@@ -8,6 +8,7 @@ _LAZY_ATTRS = {
     "show_n_augmentations": ("lazyvision.visualization.images", "show_n_augmentations"),
     "show_segmentation": ("lazyvision.visualization.images", "show_segmentation"),
     "plot_epochs_data": ("lazyvision.visualization.plots", "plot_epochs_data"),
+    "plot_logs": ("lazyvision.visualization.plots", "plot_logs"),
     "merge_concatenations_by_name": (
         "lazyvision.visualization.concats", "merge_concatenations_by_name"),
 }

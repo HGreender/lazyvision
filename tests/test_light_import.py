@@ -8,7 +8,7 @@ def test_import_package_without_torch_stack():
     code = (
         "import sys;"
         "import lazyvision;"
-        "heavy = [m for m in ('torch', 'cv2', 'albumentations', 'torchvision', 'ultralytics') "
+        "heavy = [m for m in ('torch', 'cv2', 'albumentations', 'torchvision', 'ultralytics', 'matplotlib') "
         "if m in sys.modules];"
         "assert not heavy, heavy"
     )

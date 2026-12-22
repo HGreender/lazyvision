@@ -1,9 +1,146 @@
+import csv
+import os
+from pathlib import Path
+
 import matplotlib.pyplot as plt
 import numpy as np
 from loguru import logger
+from matplotlib.figure import Figure
 
 from lazyvision.logging import EpochsLogger
 from lazyvision.models import EpochsData
+from lazyvision.paths import PathArg
+
+__all__ = ["plot_epochs_data", "plot_logs"]
+
+#: Группы колонок results.csv для автоматической отрисовки (префикс → заголовок)
+_LOG_GROUPS = (
+    ("train/", "Train losses"),
+    ("val/", "Val losses"),
+    ("metrics/", "Metrics"),
+)
+
+
+def _find_results_csv(source: PathArg) -> Path:
+    """Путь к ``results.csv``: сам файл, прямая вкладка или единственное совпадение рекурсивно."""
+    p = Path(os.fspath(source))
+    if p.is_file():
+        return p
+    if p.is_dir():
+        direct = p / "results.csv"
+        if direct.is_file():
+            return direct
+        found = sorted(p.rglob("results.csv"))
+        if len(found) == 1:
+            return found[0]
+        if len(found) > 1:
+            raise ValueError(
+                f"В {p} найдено несколько results.csv: {[str(f) for f in found]} — "
+                f"укажите точный путь к файлу")
+        raise FileNotFoundError(f"В {p} не найден results.csv (папка YOLO-run?)")
+    raise FileNotFoundError(f"Путь не существует: {p}")
+
+
+def _read_results_csv(path: Path) -> tuple[list[str], list[dict[str, float | str]]]:
+    """``results.csv`` → (колонки, строки); ultralytics дополняет заголовки пробелами."""
+    with open(path, encoding="utf-8") as f:
+        rows = list(csv.reader(f))
+    if len(rows) < 2:
+        raise ValueError(f"{path}: в файле нет строк данных")
+    columns = [c.strip() for c in rows[0]]
+    data: list[dict[str, float | str]] = []
+    for raw in rows[1:]:
+        row: dict[str, float | str] = {}
+        for col, val in zip(columns, (v.strip() for v in raw), strict=False):
+            try:
+                row[col] = float(val)
+            except ValueError:
+                row[col] = val
+        data.append(row)
+    return columns, data
+
+
+def _select_log_columns(columns: list[str],
+                        metrics: list[str] | None) -> list[tuple[str, list[str]]]:
+    """(заголовок подграфика, колонки) для отрисовки.
+
+    ``metrics=None`` — все колонки ``train/``/``val/``/``metrics/``, сгруппированные
+    по префиксу; иначе — явный выбор: точное имя или префикс
+    (``"metrics/mAP50"`` → все mAP50/mAP50-95 box- и mask-ветки).
+    """
+    if metrics is not None:
+        selected: list[str] = []
+        for name in metrics:
+            matched = [c for c in columns if c == name or c.startswith(name)]
+            if not matched:
+                raise ValueError(
+                    f"Колонка '{name}' не найдена в results.csv. "
+                    f"Доступные: {columns}")
+            selected.extend(c for c in matched if c not in selected)
+        return [("Metrics", selected)]
+    return [(title, [c for c in columns if c.startswith(prefix)])
+            for prefix, title in _LOG_GROUPS
+            if any(c.startswith(prefix) for c in columns)]
+
+
+def plot_logs(source: PathArg,
+              metrics: list[str] | None = None,
+              save_path: PathArg | None = None) -> Figure:
+    """Кривые обучения из ``results.csv`` (ultralytics/YOLO) — без загрузки датасета.
+
+    Читает только CSV, сохранённый обучением (все метрики по эпохам: лоссы,
+    precision/recall, mAP50/mAP50-95 box и mask) — датасет и веса не нужны.
+
+    Args:
+        source: путь к ``results.csv`` или папка, его содержащая (папка
+            YOLO-run; ищется рекурсивно — используется единственное совпадение).
+        metrics: колонки для отрисовки: точные имена (``"metrics/mAP50(M)"``)
+            или префиксы (``"metrics/mAP50"`` → все mAP50/mAP50-95). ``None`` —
+            все колонки ``train/``, ``val/``, ``metrics/`` группами по подграфикам.
+        save_path: сохранить в файл (``.png``/``.svg``/...) вместо ``plt.show()``.
+
+    Returns:
+        :class:`matplotlib.figure.Figure` — для дальнейшей кастомизации.
+
+    Пример::
+
+        lv.plot_logs("runs/yolo")  # все кривые из yolo_runs/train/results.csv
+        lv.plot_logs("runs/yolo", metrics=["metrics/mAP50(M)"], save_path="mAP.png")
+    """
+    csv_path = _find_results_csv(source)
+    columns, data = _read_results_csv(csv_path)
+    groups = _select_log_columns(columns, metrics)
+    if not any(cols for _, cols in groups):
+        raise ValueError(f"{csv_path}: нечего отрисовывать. Доступные колонки: {columns}")
+
+    x = ([row["epoch"] for row in data] if "epoch" in columns
+         else list(range(1, len(data) + 1)))
+
+    fig, axes = plt.subplots(len(groups), figsize=(10.0, 3.2 * len(groups)),
+                             squeeze=False, sharex=True)
+    for ax, (title, cols) in zip(axes.ravel(), groups, strict=True):
+        plotted = 0
+        for col in cols:
+            values = [row.get(col) for row in data]
+            if not all(isinstance(v, float) for v in values):
+                logger.warning(f"plot_logs: колонка '{col}' с нечисловыми значениями — пропуск")
+                continue
+            ax.plot(x, values, label=col, linewidth=1.5)
+            plotted += 1
+        ax.set_title(title, fontsize=11)
+        ax.grid(True, alpha=0.3)
+        ax.legend(fontsize=8, loc="best")
+    axes[-1, 0].set_xlabel("Epoch")
+    fig.tight_layout()
+
+    if save_path is not None:
+        out = Path(os.fspath(save_path))
+        out.parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(out, dpi=150, bbox_inches="tight")
+        logger.info(f"plot_logs: кривые сохранены → {out} (из {csv_path})")
+    else:
+        plt.show()
+    return fig
 
 
 def plot_epochs_data(

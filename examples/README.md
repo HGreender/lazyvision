@@ -34,7 +34,7 @@ jupyter lab      # или: jupyter notebook
 | 02 | [02_classification.ipynb](02_classification.ipynb) | Классификация: данные ImageFolder, обучение, `predict_image` / `predict_folder` → CSV |
 | 03 | [03_reproducibility.ipynb](03_reproducibility.ipynb) | Воспроизводимость: `TrainConfig`, `save_config`, `from_config`, `fit(auto_save_config=True)` |
 | 04 | [04_extending.ipynb](04_extending.ipynb) | Расширение: свои модели/лоссы/задачи через `@lv.register_*`, декларативная `factory=`-регистрация, `ModelContext`, плагины (entry points) |
-| 05 | [05_yolo_segmentation.ipynb](05_yolo_segmentation.ipynb) | YOLO-seg (ultralytics): маски → YOLO-датасет, обучение, «магия весов»-предикт, артефакты запуска, мультикласс, COCO |
+| 05 | [05_yolo_segmentation.ipynb](05_yolo_segmentation.ipynb) | YOLO-seg (ultralytics): маски → YOLO-датасет, обучение, «магия весов»-предикт, артефакты запуска, кривые из логов, мультикласс, COCO |
 
 ## Legacy-ноутбуки
 

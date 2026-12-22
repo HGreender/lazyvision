@@ -152,6 +152,10 @@ net.fit(save_model_path="runs/yolo/best.pt")
 
 # «магия весов»: task и параметры восстанавливаются из run_config.json
 lv.predict("runs/yolo/best.pt", "new_pages/", "out/")  # → бинарные маски <stem>_mask.png
+
+# кривые обучения из results.csv — датасет не нужен:
+lv.plot_logs("runs/yolo")  # все лоссы + P/R/mAP50/mAP50-95 по подграфикам
+lv.plot_logs("runs/yolo", metrics=["metrics/mAP50(M)"], save_path="mAP.png")
 ```
 
 - несколько пар `(img_dir, mask_dir)` = несколько классов (class_id — индекс
