@@ -75,6 +75,7 @@ yolo = [
     "ultralytics>=8.3.0",
     "torch>=2.5.0",
     "torchvision",
+    "onnx>=1.12.0",  # экспорт в ONNX (YOLO.export)
 ]
 
 # Полный набор

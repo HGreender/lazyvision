@@ -156,6 +156,9 @@ lv.predict("runs/yolo/best.pt", "new_pages/", "out/")  # → бинарные м
 # кривые обучения из results.csv — датасет не нужен:
 lv.plot_logs("runs/yolo")  # все лоссы + P/R/mAP50/mAP50-95 по подграфикам
 lv.plot_logs("runs/yolo", metrics=["metrics/mAP50(M)"], save_path="mAP.png")
+
+# экспорт в ONNX (датасет не нужен): обученные best.pt → ONNX
+net.export_to_onnx("runs/yolo/model.onnx")
 ```
 
 - несколько пар `(img_dir, mask_dir)` = несколько классов (class_id — индекс

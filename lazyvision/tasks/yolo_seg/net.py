@@ -489,6 +489,55 @@ class YoloSegNet(FastModel):
             cv2.fillPoly(canvas, [pts], 255)
         return canvas
 
+    # ------------------------------------------------------------------ экспорт
+
+    def export_to_onnx(self,
+                       onnx_path: PathArg | None = None,
+                       imgsz: int | None = None,
+                       opset: int | None = None,
+                       dynamic: bool | None = None,
+                       simplify: bool | None = None) -> Path:
+        """Экспорт YOLO-модели в ONNX (делегировано ultralytics; датасет не нужен).
+
+        Экспортируется модель из ``self.yolo_model`` — после ``fit()`` это
+        обученные веса ``best.pt``; иначе ``model_path``/``model_name``.
+        ultralytics кладёт ``<stem>.onnx`` рядом с весами; при заданном
+        ``onnx_path`` файл переносится туда.
+
+        Args:
+            onnx_path: куда сохранить .onnx (по умолчанию — рядом с весами).
+            imgsz: размер входа ONNX (по умолчанию — ``self.imgsz``).
+            opset: версия ONNX opset (``None`` — решение ultralytics).
+            dynamic: динамические оси (размер батча/кадра); ``None`` — False.
+            simplify: упрощение графа через onnxslim; ``None`` — решение
+                ultralytics.
+
+        Returns:
+            Путь к экспортированному файлу.
+        """
+        _require_ultralytics()
+        export_kwargs: dict[str, Any] = {
+            "format": "onnx",
+            "imgsz": imgsz or self.imgsz,
+            "verbose": self.verbose,
+        }
+        for key, val in (("opset", opset), ("dynamic", dynamic), ("simplify", simplify)):
+            if val is not None:
+                export_kwargs[key] = val
+        exported = self.yolo_model.export(**export_kwargs)
+
+        src = Path(str(exported))
+        if onnx_path is None:
+            return src
+        dst = self._resolve(onnx_path)
+        if dst is None:
+            raise ValueError("export_to_onnx: onnx_path не задан")
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(src), str(dst))
+        if self.verbose:
+            logger.info(f"YOLO: ONNX-экспорт → {dst}")
+        return dst
+
     # ------------------------------------------------------------------ конфиг
 
     def _config_params(self) -> dict:

@@ -351,6 +351,12 @@ def fake_ultralytics(monkeypatch):
                         path=str(src), orig_img=orig, masks=SimpleNamespace(xy=[xy])))
             return results
 
+        def export(self, **kwargs):
+            calls["export"] = kwargs
+            out = Path(calls["source"]).with_suffix(".onnx")
+            out.write_bytes(b"onnx-weights")
+            return str(out)
+
     module = types.ModuleType("ultralytics")
     module.YOLO = FakeYOLO
     monkeypatch.setitem(sys.modules, "ultralytics", module)
@@ -443,6 +449,26 @@ def test_predict_via_fastmodel_contract(fake_ultralytics, tmp_path):
     net.predict(inp, output_dir=str(tmp_path / "out"))
     assert (tmp_path / "out" / "page_mask.png").is_file()
     assert fake_ultralytics["predict"]["source"] == str(inp)
+
+
+def test_export_to_onnx_with_stub(fake_ultralytics, tmp_path):
+    """export(): .onnx рядом с весами; onnx_path — файл переносится туда."""
+    model_pt = tmp_path / "m" / "best.pt"
+    model_pt.parent.mkdir()
+    model_pt.write_bytes(b"pt-weights")
+    net = YoloSegNet(model_path=str(model_pt), device_id=-1, imgsz=64)
+
+    out = net.export_to_onnx()
+    assert out == model_pt.with_suffix(".onnx")
+    assert out.read_bytes() == b"onnx-weights"
+    kw = fake_ultralytics["export"]
+    assert kw["format"] == "onnx" and kw["imgsz"] == 64
+    assert "opset" not in kw  # не задан → дефолт ultralytics
+
+    moved = net.export_to_onnx(onnx_path=str(tmp_path / "model.onnx"))
+    assert moved == tmp_path / "model.onnx"
+    assert moved.read_bytes() == b"onnx-weights"
+    assert not model_pt.with_suffix(".onnx").exists()  # перенос, не копия
 
 
 def test_config_roundtrip_via_facade(yolo_pairs, tmp_path):
