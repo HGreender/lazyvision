@@ -35,6 +35,7 @@ jupyter lab      # или: jupyter notebook
 | 03 | [03_reproducibility.ipynb](03_reproducibility.ipynb) | Воспроизводимость: `TrainConfig`, `save_config`, `from_config`, `fit(auto_save_config=True)` |
 | 04 | [04_extending.ipynb](04_extending.ipynb) | Расширение: свои модели/лоссы/задачи через `@lv.register_*`, декларативная `factory=`-регистрация, `ModelContext`, плагины (entry points) |
 | 05 | [05_yolo_segmentation.ipynb](05_yolo_segmentation.ipynb) | YOLO-seg (ultralytics): маски → YOLO-датасет, обучение, «магия весов»-предикт, артефакты запуска, кривые из логов, мультикласс, COCO |
+| 06 | [06_onnx_export.ipynb](06_onnx_export.ipynb) | Экспорт в ONNX: чужой state_dict с известной архитектурой (ручной `torch.onnx.export`), диагностика несовпадения параметров, `lv.register_model` → `lv.load` → `export_to_onnx`, экспорт обученной модели и из `run_config.json`, YOLO через ultralytics, валидация `onnx.checker` |
 
 ## Legacy-ноутбуки
 
