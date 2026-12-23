@@ -41,7 +41,9 @@ class MultiDirsDataset(TiledPairsDataset):
             crops_per_page: int = 1,
             positive_crop_prob: float = 0.5,
             crop_seed: int = 0,
-            min_pixels_threshold: int = 10
+            min_pixels_threshold: int = 10,
+            coarse_prior: bool = False,
+            coarse_size: int = 256
     ):
         """
         Args:
@@ -59,6 +61,9 @@ class MultiDirsDataset(TiledPairsDataset):
             positive_crop_prob: Вероятность того, что центр кропа берётся из GT-бабла.
             crop_seed: Seed генерации кропов.
             min_pixels_threshold: Минимум positive-пикселей для positive-кропа.
+            coarse_prior: Вариант 2 — грубый приор вторым каналом входа
+                (требует 2-канальной модели); см. :class:`TiledPairsDataset`.
+            coarse_size: Сторона грубой сетки приора.
         """
         self.mask_suffixes = normalize_mask_suffix(mask_suffix)
 
@@ -80,6 +85,8 @@ class MultiDirsDataset(TiledPairsDataset):
             positive_crop_prob=positive_crop_prob,
             crop_seed=crop_seed,
             min_pixels_threshold=min_pixels_threshold,
+            coarse_prior=coarse_prior,
+            coarse_size=coarse_size,
         )
 
 
@@ -95,7 +102,9 @@ class MultiDirsDatasetFromSamples(TiledPairsDataset):
                  crops_per_page: int = 1,
                  positive_crop_prob: float = 0.5,
                  crop_seed: int = 0,
-                 min_pixels_threshold: int = 10):
+                 min_pixels_threshold: int = 10,
+                 coarse_prior: bool = False,
+                 coarse_size: int = 256):
         """Аргументы — как у :class:`MultiDirsDataset`, но вместо папок
         (img_dirs/mask_dirs/mask_suffix) — готовый список пар ``samples``."""
         super().__init__(
@@ -108,6 +117,8 @@ class MultiDirsDatasetFromSamples(TiledPairsDataset):
             positive_crop_prob=positive_crop_prob,
             crop_seed=crop_seed,
             min_pixels_threshold=min_pixels_threshold,
+            coarse_prior=coarse_prior,
+            coarse_size=coarse_size,
         )
 
 

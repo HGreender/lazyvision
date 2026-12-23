@@ -39,6 +39,7 @@ _BUILTIN_MODELS = {
     "efficientnetb4_unet_1ch": ("lazyvision.ml.models:efficientnetb4_unet_1_channel", 1),
     "efficientnetb4_unet++": ("lazyvision.ml.models:efficientnetb4_unetpp", 3),
     "efficientnetb4_unet++_1ch": ("lazyvision.ml.models:efficientnetb4_unetpp_1_channel", 1),
+    "efficientnetb4_unet++_2ch": ("lazyvision.ml.models:efficientnetb4_unetpp_2ch", 2),
 }
 _BUILTIN_LOSSES = {
     "focal": "lazyvision.ml.losses:FocalLoss",

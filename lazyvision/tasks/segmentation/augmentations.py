@@ -12,6 +12,7 @@ from albumentations import Normalize
 from loguru import logger
 
 from lazyvision.ml.augmentations import (
+    get_coarse_prior_augmentation,
     get_grayscale_imagenet_augmentation,
     get_imagenet_encoder_augmentation,
 )
@@ -45,7 +46,11 @@ def _check_augmentation_channels(val_augmentation, model_channels, model_name=No
     if model_channels is None or val_augmentation is None:
         return
     try:
-        probe = val_augmentation(image=np.zeros((8, 8, 3), dtype=np.uint8))['image']
+        # пробник в каналах датасета: 2-канальные пайплайны (coarse_prior)
+        # проверяются на 2-канальном входе, остальные — на RGB
+        probe_ch = 2 if model_channels == 2 else 3
+        probe = val_augmentation(
+            image=np.zeros((8, 8, probe_ch), dtype=np.uint8))['image']
     except Exception:
         return
     if isinstance(probe, torch.Tensor):
@@ -69,7 +74,15 @@ def resolve_augmentation(augmentation_fn, model_channels, verbose=False):
     1-канальные модели: датасет всегда отдаёт RGB, поэтому дефолтный пайплайн
     даёт 3-канальные тензоры, которые stem такой модели не примет. Автоматически
     переключаемся на grayscale-пайплайн (ToGray + Normalize с 1-канальными mean/std).
+    2-канальные модели (coarse_prior): датасет отдаёт (grayscale + приор),
+    переключаемся на 2-канальный пайплайн без ToGray и шумов.
     """
+    if model_channels == 2 and augmentation_fn in (
+            None, get_imagenet_encoder_augmentation, get_grayscale_imagenet_augmentation):
+        if verbose:
+            logger.info("Модель ожидает 2 канала (grayscale + coarse prior) — "
+                        "автоматически переключаюсь на 2-канальный пайплайн аугментаций")
+        return get_coarse_prior_augmentation
     if model_channels == 1 and augmentation_fn is get_imagenet_encoder_augmentation:
         if verbose:
             logger.info("Модель ожидает 1 канал — автоматически переключаюсь на "

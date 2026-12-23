@@ -89,6 +89,43 @@ def get_grayscale_imagenet_augmentation(phase='train', size=(512, 512)):
         ])
 
 
+def get_coarse_prior_augmentation(phase='train', size=(512, 512)):
+    """
+    2-канальный пайплайн (grayscale + грубый приор) для моделей ``*_2ch``.
+
+    Вход датасета (coarse_prior=True) — 2-канальный uint8 (grayscale, приор*255):
+    ToGray не нужен (схлопнет каналы), шум/blur не нужны (размоют приор-канал).
+    Geometric-аугментации применяются к обоим каналам согласованно;
+    Normalize: grayscale-канал — imagenet-статистика, приор-канал — passthrough
+    (mean=0, std=1), чтобы (x - 0) / 1 оставил приор в [0, 1].
+    """
+    MEAN_GRAY = 0.485
+    STD_GRAY = 0.229
+    MEAN = [MEAN_GRAY, 0.0]
+    STD = [STD_GRAY, 1.0]
+
+    if phase == 'train':
+        return A.Compose([
+            A.HorizontalFlip(p=0.5),
+            A.Affine(
+                translate_percent=0.05,
+                scale=(0.9, 1.1),
+                rotate=(-15, 15),
+                border_mode=cv2.BORDER_CONSTANT,
+                p=0.5
+            ),
+            A.Resize(size[0], size[1]),
+            A.Normalize(mean=MEAN, std=STD),
+            ToTensorV2(),
+        ])
+    else:
+        return A.Compose([
+            A.Resize(size[0], size[1]),
+            A.Normalize(mean=MEAN, std=STD),
+            ToTensorV2(),
+        ])
+
+
 def get_imagenet_encoder_augmentation(
         phase='train',
         size=(512, 512)

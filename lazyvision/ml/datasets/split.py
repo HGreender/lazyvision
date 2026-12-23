@@ -33,7 +33,9 @@ def create_train_val_datasets_from_multiple_dirs(
         tile_mode: str = "random",
         crops_per_page: int = 1,
         positive_crop_prob: float = 0.5,
-        crop_seed: int | None = None
+        crop_seed: int | None = None,
+        coarse_prior: bool = False,
+        coarse_size: int = 256
 ) -> tuple[MultiDirsDatasetFromSamples, MultiDirsDatasetFromSamples]:
     """
     Создаёт тренировочный и валидационный датасеты из нескольких папок с изображениями и масками.
@@ -54,6 +56,9 @@ def create_train_val_datasets_from_multiple_dirs(
         crops_per_page: Число кропов на страницу в режиме 'random'.
         positive_crop_prob: Вероятность того, что центр кропа берётся из GT-бабла.
         crop_seed: Seed генерации кропов; по умолчанию seed.
+        coarse_prior: Вариант 2 — грубый приор вторым каналом входа;
+            см. :class:`MultiDirsDataset`.
+        coarse_size: Сторона грубой сетки приора.
 
     Returns:
         Кортеж (train_dataset, val_dataset)
@@ -135,7 +140,9 @@ def create_train_val_datasets_from_multiple_dirs(
         crops_per_page=crops_per_page,
         positive_crop_prob=positive_crop_prob,
         crop_seed=seed if crop_seed is None else crop_seed,
-        min_pixels_threshold=min_pixels_threshold
+        min_pixels_threshold=min_pixels_threshold,
+        coarse_prior=coarse_prior,
+        coarse_size=coarse_size
     )
 
     val_dataset = MultiDirsDatasetFromSamples(
@@ -147,7 +154,9 @@ def create_train_val_datasets_from_multiple_dirs(
         crops_per_page=crops_per_page,
         positive_crop_prob=positive_crop_prob,
         crop_seed=seed if crop_seed is None else crop_seed,
-        min_pixels_threshold=min_pixels_threshold
+        min_pixels_threshold=min_pixels_threshold,
+        coarse_prior=coarse_prior,
+        coarse_size=coarse_size
     )
 
     return train_dataset, val_dataset

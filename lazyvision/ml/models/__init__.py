@@ -11,6 +11,8 @@ _LAZY_ATTRS = {
     "efficientnetb4_unetpp": ("lazyvision.ml.models.create_model", "efficientnetb4_unetpp"),
     "efficientnetb4_unetpp_1_channel": (
         "lazyvision.ml.models.create_model", "efficientnetb4_unetpp_1_channel"),
+    "efficientnetb4_unetpp_2ch": (
+        "lazyvision.ml.models.create_model", "efficientnetb4_unetpp_2ch"),
 }
 
 __all__ = sorted(_LAZY_ATTRS)

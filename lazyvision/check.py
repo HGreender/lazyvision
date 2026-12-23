@@ -109,6 +109,7 @@ EXPECTED_MODELS = {
     "efficientnetb4_unet_1_channel": ("Unet", 1),
     "efficientnetb4_unetpp": ("UnetPlusPlus", 3),
     "efficientnetb4_unetpp_1_channel": ("UnetPlusPlus", 1),
+    "efficientnetb4_unetpp_2ch": ("UnetPlusPlus", 2),
 }
 
 

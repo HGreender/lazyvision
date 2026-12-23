@@ -13,6 +13,9 @@ _LAZY_ATTRS = {
     "get_grayscale_imagenet_augmentation": (
         "lazyvision.ml.augmentations.for_imagenet_encoder",
         "get_grayscale_imagenet_augmentation"),
+    "get_coarse_prior_augmentation": (
+        "lazyvision.ml.augmentations.for_imagenet_encoder",
+        "get_coarse_prior_augmentation"),
     "get_manga_panel_bubble_augmentation": (
         "lazyvision.ml.augmentations.for_imagenet_encoder",
         "get_manga_panel_bubble_augmentation"),

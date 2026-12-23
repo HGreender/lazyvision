@@ -1,3 +1,4 @@
+from .coarse import make_coarse_prior, resize_pair, upsample_prior
 from .get_device import get_device
 from .inference_image_process import (
                      postprocess_prediction,
@@ -24,4 +25,7 @@ __all__ = [
     'stitch_tiles',
     'tiled_predict_probs',
     'resolve_stride',
+    'make_coarse_prior',
+    'resize_pair',
+    'upsample_prior',
 ]

@@ -49,6 +49,7 @@ class SegmentationDataModule(DataModule):
                  train_augmentation, val_augmentation,
                  tile_size, tile_stride, tile_mode,
                  crops_per_page, positive_crop_prob,
+                 coarse_prior=False, coarse_size=256,
                  stratify_by_mask, min_pixels_threshold, positive_weight,
                  batch_size, num_workers):
         from torch.utils.data import DataLoader
@@ -87,6 +88,8 @@ class SegmentationDataModule(DataModule):
                 tile_mode=tile_mode,
                 crops_per_page=crops_per_page,
                 positive_crop_prob=positive_crop_prob,
+                coarse_prior=coarse_prior,
+                coarse_size=coarse_size,
             )
         else:
             if len(val_img_dirs) != len(val_mask_dirs):
@@ -101,6 +104,8 @@ class SegmentationDataModule(DataModule):
                 tile_mode=tile_mode,
                 crops_per_page=crops_per_page,
                 positive_crop_prob=positive_crop_prob,
+                coarse_prior=coarse_prior,
+                coarse_size=coarse_size,
             )
             self.val_dataset = MultiDirsDataset(
                 img_dirs=val_img_dirs,
@@ -112,6 +117,8 @@ class SegmentationDataModule(DataModule):
                 tile_mode=tile_mode,
                 crops_per_page=crops_per_page,
                 positive_crop_prob=positive_crop_prob,
+                coarse_prior=coarse_prior,
+                coarse_size=coarse_size,
             )
 
         if self.train_dataset:

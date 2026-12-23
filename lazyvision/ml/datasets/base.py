@@ -7,6 +7,8 @@
 """
 from __future__ import annotations
 
+import zlib
+
 import cv2
 import numpy as np
 from torch.utils.data import Dataset
@@ -16,6 +18,7 @@ from lazyvision.ml.datasets.crops import (
     build_tile_samples,
     prepare_sample,
 )
+from lazyvision.ml.utils.coarse import make_coarse_prior
 from lazyvision.ml.utils.tiling import crop_tile_padded
 
 __all__ = ["TiledPairsDataset"]
@@ -38,7 +41,9 @@ class TiledPairsDataset(Dataset):
                  crops_per_page: int = 1,
                  positive_crop_prob: float = 0.5,
                  crop_seed: int = 0,
-                 min_pixels_threshold: int = 10):
+                 min_pixels_threshold: int = 10,
+                 coarse_prior: bool = False,
+                 coarse_size: int = 256):
         """
         Args:
             samples: Список кортежей (img_path, mask_path)
@@ -52,6 +57,11 @@ class TiledPairsDataset(Dataset):
             positive_crop_prob: Вероятность того, что центр кропа берётся из GT-бабла.
             crop_seed: Seed генерации кропов.
             min_pixels_threshold: Минимум positive-пикселей для positive-кропа.
+            coarse_prior: Вариант 2 — второй канал входа: грубый приор страницы
+                (GT + деградация). Требует 2-канальную модель
+                (efficientnetb4_unet++_2ch); изображение отдаётся 2-канальным
+                (grayscale + приор).
+            coarse_size: Сторона грубой сетки приора (длинная сторона).
         """
         self.samples = samples
         self.augmentation = augmentation
@@ -64,6 +74,9 @@ class TiledPairsDataset(Dataset):
         self.positive_crop_prob = positive_crop_prob
         self.crop_seed = crop_seed
         self.min_pixels_threshold = min_pixels_threshold
+        self.coarse_prior = coarse_prior
+        self.coarse_size = coarse_size
+        self._epoch = 0
         if self.tile_mode == "random":
             self.crops, self.crop_positive = build_random_crops(
                 self.samples, tile_size, crops_per_page, crop_seed, 0,
@@ -79,6 +92,7 @@ class TiledPairsDataset(Dataset):
 
     def set_epoch(self, epoch: int):
         """Перегенерирует случайные кропы для указанной эпохи (только tile_mode='random')."""
+        self._epoch = epoch
         if self.tile_mode != "random":
             return
         self.crops, self.crop_positive = build_random_crops(
@@ -102,6 +116,17 @@ class TiledPairsDataset(Dataset):
         mask = cv2.imread(mask_path, cv2.IMREAD_GRAYSCALE)
         if mask is None:
             raise FileNotFoundError(f"Could not read mask: {mask_path}")
+
+        # Вариант 2: грубый приор — второй канал входа (grayscale + приор).
+        # Seed детерминирован на пару (страница, эпоха): не зависит от порядка
+        # обращения датасета (workers), деградация меняется между эпохами.
+        if self.coarse_prior:
+            prior = make_coarse_prior(
+                mask, self.coarse_size,
+                seed=(zlib.crc32(mask_path.encode("utf-8")) + self._epoch) & 0xFFFFFFFF)
+            gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+            image = np.stack([gray, np.clip(prior * 255.0, 0, 255).astype(np.uint8)],
+                             axis=-1)
 
         # Вырезка тайла в нативном масштабе (с дополнением, если окно выходит за край)
         if self.tile_size:

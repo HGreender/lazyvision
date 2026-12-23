@@ -65,6 +65,8 @@ class SegmentationNet(OnnxExportMixin, InferenceMixin, FastModel):
             positive_crop_prob: float = _CFG_DEFAULTS["positive_crop_prob"],
             tile_pad_value: int = _CFG_DEFAULTS["tile_pad_value"],
             tile_stitch_mode: str = _CFG_DEFAULTS["tile_stitch_mode"],
+            coarse_prior: bool = _CFG_DEFAULTS["coarse_prior"],
+            coarse_size: int = _CFG_DEFAULTS["coarse_size"],
             train_img_dirs: list[PathArg] = _CFG_DEFAULTS["train_img_dirs"],
             train_mask_dirs: list[PathArg] = _CFG_DEFAULTS["train_mask_dirs"],
             val_img_dirs: list[PathArg] = _CFG_DEFAULTS["val_img_dirs"],
@@ -201,10 +203,20 @@ class SegmentationNet(OnnxExportMixin, InferenceMixin, FastModel):
             raise ValueError(f"tile_stitch_mode должен быть 'mean' или 'max', получен {tile_stitch_mode}")
         self.tile_pad_value = tile_pad_value
         self.tile_stitch_mode = tile_stitch_mode
+        # Вариант 2: грубый приор-канал (контекст страницы вторым каналом);
+        # проверка согласованности с каналами модели — ниже, после создания модели
+        self.coarse_prior = coarse_prior
+        self.coarse_size = coarse_size
 
         # Выбор пайплайна аугментаций под число каналов модели + проверка каналов
         # (grayscale-адаптация для 1-канальных моделей — в lazy/augmentations.py)
         model_channels = get_model_in_channels(self.model)
+        if model_channels is not None and coarse_prior != (model_channels == 2):
+            raise ValueError(
+                f"coarse_prior={coarse_prior} не согласуется с числом каналов модели "
+                f"({model_channels}): приор требует 2-канальную модель "
+                f"(efficientnetb4_unet++_2ch), и 2-канальная модель без "
+                f"coarse_prior неприменима — датасет отдаёт RGB/grayscale")
         (self.augmentation_fn, self.train_augmentation, self.val_augmentation,
          (self._tiled_mean, self._tiled_std)) = build_augmentations(
             augmentation_fn, model_channels, image_size,
@@ -227,6 +239,8 @@ class SegmentationNet(OnnxExportMixin, InferenceMixin, FastModel):
             tile_mode=self.tile_mode,
             crops_per_page=self.crops_per_page,
             positive_crop_prob=self.positive_crop_prob,
+            coarse_prior=self.coarse_prior,
+            coarse_size=self.coarse_size,
             stratify_by_mask=self.stratify_by_mask,
             min_pixels_threshold=self.min_pixels_threshold,
             positive_weight=self.positive_weight,
