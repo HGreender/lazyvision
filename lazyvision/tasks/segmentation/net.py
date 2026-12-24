@@ -436,6 +436,7 @@ class SegmentationNet(OnnxExportMixin, InferenceMixin, FastModel):
         # жирный чекпоинт / resume / старая обёртка — веса из любого формата
         self.model.load_state_dict(extract_model_state(state_dict))
         self.model.to(self.device)
+
     def fit(
             self,
             save_model_path: PathArg = './outputs/models/best_model.pth',
@@ -485,11 +486,38 @@ class SegmentationNet(OnnxExportMixin, InferenceMixin, FastModel):
 
         self.model_path = resolved_model_path
 
-        # Автосохранение конфига запуска рядом с весами (воспроизводимость):
-        # позже lv.from_config("<dir>/run_config.json", model_path=save_model_path)
+        self._save_run_artifacts(
+            resolved_model_path,
+            duration_sec=duration_sec,
+            auto_save_config=auto_save_config,
+            auto_save_metadata=auto_save_metadata,
+            fat_checkpoint=fat_checkpoint,
+        )
+
+    def _save_run_artifacts(self,
+                            model_path: Path,
+                            duration_sec: float,
+                            auto_save_config: bool,
+                            auto_save_metadata: bool,
+                            fat_checkpoint: bool):
+        """Артефакты запуска рядом с весами (каждый — best-effort).
+
+        - конфиг запуска (``run_config.json``) — воспроизводимость:
+          ``lv.from_config("<dir>/run_config.json", model_path=...)``;
+        - метаданные обучения (``run_metadata.json``) — аудит запуска:
+          best loss, метрики, длительность, версии, git-коммит;
+        - жирный чекпоинт — весы + задача + параметры запуска + метаданные
+          в одном файле. Engine во время fit хранит здесь же обычный
+          state_dict лучших весов (семантика «best» с пере-сохранением при
+          ре-калибровке BN не ломается) — перечитываем его и перезаписываем
+          самодостаточным словарём.
+
+        Раздельные JSON (auto_save_config/auto_save_metadata) остаются
+        по умолчанию для читаемости артефактов.
+        """
         if auto_save_config:
             try:
-                config_path = os.path.join(os.path.dirname(resolved_model_path) or '.',
+                config_path = os.path.join(os.path.dirname(model_path) or '.',
                                            'run_config.json')
                 # путь уже нормализован относительно base_dir —
                 # пишем напрямую, без повторного resolve (иначе двойная вложенность)
@@ -498,33 +526,25 @@ class SegmentationNet(OnnxExportMixin, InferenceMixin, FastModel):
                 if self.verbose:
                     logger.warning(f"Не удалось сохранить конфиг запуска: {e}")
 
-        # Автосохранение метаданных обучения рядом с весами (аудит запуска):
-        # итог — best loss, метрики, длительность, версии, git-коммит
         if auto_save_metadata:
             try:
                 from lazyvision.run_meta import METADATA_FILENAME, save_run_metadata
-                meta_path = os.path.join(os.path.dirname(resolved_model_path) or '.',
+                meta_path = os.path.join(os.path.dirname(model_path) or '.',
                                          METADATA_FILENAME)
                 save_run_metadata(self, meta_path, duration_sec=duration_sec)
             except Exception as e:
                 if self.verbose:
                     logger.warning(f"Не удалось сохранить метаданные обучения: {e}")
 
-        # Жирный чекпоинт: весы + задача + параметры запуска + метаданные
-        # в одном файле. Engine во время fit хранит здесь же обычный
-        # state_dict лучших весов (семантика «best» с пере-сохранением при
-        # ре-калибровке BN не ломается) — перечитываем его и перезаписываем
-        # самодостаточным словарём. auto_save_config/auto_save_metadata —
-        # раздельные JSON остаются по умолчанию для читаемости артефактов.
         if fat_checkpoint:
             try:
                 from lazyvision.checkpoint import save_fat_checkpoint
                 from lazyvision.run_meta import collect_run_metadata
 
                 best_state = extract_model_state(
-                    safe_torch_load(resolved_model_path, self.device))
+                    safe_torch_load(model_path, self.device))
                 save_fat_checkpoint(
-                    resolved_model_path, best_state,
+                    model_path, best_state,
                     task=self.task,
                     config=dict(self.config.params),
                     metadata=collect_run_metadata(self, duration_sec=duration_sec))
