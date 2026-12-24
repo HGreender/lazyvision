@@ -41,7 +41,7 @@ class OnnxExportMixin:
             dynamic_axes: dict | None = None
     ):
         """
-        Экспорт модели в ONNX формат.
+        Экспорт модели в ONNX формат (прямой ``torch.onnx.export``).
 
         Args:
             onnx_path: Путь для сохранения ONNX модели
@@ -49,6 +49,13 @@ class OnnxExportMixin:
                 По умолчанию выводится из self.image_size: (1, 3, H, W)
             opset_version: Версия ONNX opset
             dynamic_axes: Словарь для динамических осей (опционально)
+
+        Returns:
+            Путь к экспортированному файлу (разрешённый относительно ``base_dir``).
+
+        См. также ``YoloSegNet.export_to_onnx`` — экспорт через ultralytics
+        (другой бэкенд: ``imgsz``/``dynamic``/``simplify`` вместо
+        ``input_shape``/``dynamic_axes``).
         """
         if self.model is None:
             raise RuntimeError("Модель не инициализирована. Невозможно выполнить экспорт.")
@@ -92,5 +99,5 @@ class OnnxExportMixin:
             dynamo=False
         )
 
-        logger.info(f"Модель успешно экспортирована в ONNX: {onnx_path}")
-        return onnx_path
+        logger.info(f"Модель успешно экспортирована в ONNX: {resolved_path}")
+        return resolved_path

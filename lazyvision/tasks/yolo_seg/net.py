@@ -494,9 +494,10 @@ class YoloSegNet(FastModel):
     def export_to_onnx(self,
                        onnx_path: PathArg | None = None,
                        imgsz: int | None = None,
-                       opset: int | None = None,
+                       opset_version: int | None = None,
                        dynamic: bool | None = None,
-                       simplify: bool | None = None) -> Path:
+                       simplify: bool | None = None,
+                       opset: int | None = None) -> Path:
         """Экспорт YOLO-модели в ONNX (делегировано ultralytics; датасет не нужен).
 
         Экспортируется модель из ``self.yolo_model`` — после ``fit()`` это
@@ -507,21 +508,34 @@ class YoloSegNet(FastModel):
         Args:
             onnx_path: куда сохранить .onnx (по умолчанию — рядом с весами).
             imgsz: размер входа ONNX (по умолчанию — ``self.imgsz``).
-            opset: версия ONNX opset (``None`` — решение ultralytics).
+            opset_version: версия ONNX opset (``None`` — решение ultralytics).
+                Единое имя с ``SegmentationNet.export_to_onnx``.
             dynamic: динамические оси (размер батча/кадра); ``None`` — False.
             simplify: упрощение графа через onnxslim; ``None`` — решение
                 ultralytics.
+            opset: устаревшее имя ``opset_version`` (сохранено для
+                совместимости вызовов).
 
         Returns:
             Путь к экспортированному файлу.
         """
         _require_ultralytics()
+        if opset is not None:
+            if opset_version is not None and opset != opset_version:
+                raise ValueError(
+                    f"Указаны opset={opset} и opset_version={opset_version} — "
+                    "оставьте один параметр (opset — устаревшее имя opset_version)")
+            logger.warning("export_to_onnx: параметр 'opset' устарел, "
+                           "используйте 'opset_version' (единое имя с SegmentationNet)")
+            opset_version = opset
         export_kwargs: dict[str, Any] = {
             "format": "onnx",
             "imgsz": imgsz or self.imgsz,
             "verbose": self.verbose,
         }
-        for key, val in (("opset", opset), ("dynamic", dynamic), ("simplify", simplify)):
+        # ultralytics' export() принимает 'opset' — имя параметра библиотеки
+        # унифицировано с SegmentationNet (opset_version)
+        for key, val in (("opset", opset_version), ("dynamic", dynamic), ("simplify", simplify)):
             if val is not None:
                 export_kwargs[key] = val
         exported = self.yolo_model.export(**export_kwargs)

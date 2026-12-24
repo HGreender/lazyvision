@@ -471,6 +471,23 @@ def test_export_to_onnx_with_stub(fake_ultralytics, tmp_path):
     assert not model_pt.with_suffix(".onnx").exists()  # перенос, не копия
 
 
+def test_export_to_onnx_opset_version_and_alias(fake_ultralytics, tmp_path):
+    """opset_version — каноническое имя (единое с SegmentationNet); opset — алиас."""
+    model_pt = tmp_path / "m" / "best.pt"
+    model_pt.parent.mkdir()
+    model_pt.write_bytes(b"pt-weights")
+    net = YoloSegNet(model_path=str(model_pt), device_id=-1, imgsz=64)
+
+    net.export_to_onnx(opset_version=11)
+    assert fake_ultralytics["export"]["opset"] == 11
+
+    net.export_to_onnx(opset=12)  # устаревший алиас -> то же значение ultralytics
+    assert fake_ultralytics["export"]["opset"] == 12
+
+    with pytest.raises(ValueError):
+        net.export_to_onnx(opset_version=11, opset=12)  # конфликт значений
+
+
 def test_config_roundtrip_via_facade(yolo_pairs, tmp_path):
     """run_config.json → TrainConfig.build(): запуск восстанавливается фасадом."""
     net = YoloSegNet(train_img_dirs=[yolo_pairs / "images"],
