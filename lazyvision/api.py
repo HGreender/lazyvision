@@ -324,8 +324,18 @@ def _restore_run(cfg, model_path: PathArg | None = None, **overrides):
     if isinstance(params.get("image_size"), list):
         params["image_size"] = tuple(params["image_size"])
     params.update(overrides)
-    model = params.pop("model_name", None)
-    loss = params.pop("loss_name", None)
+    # Явные model/loss (overrides) приоритетнее значений конфига; оба варианта
+    # удаляются из params — иначе train() получит дубли ключевых аргументов
+    model = params.pop("model", None)
+    if model is None:
+        model = params.pop("model_name", None)
+    else:
+        params.pop("model_name", None)
+    loss = params.pop("loss", None)
+    if loss is None:
+        loss = params.pop("loss_name", None)
+    else:
+        params.pop("loss_name", None)
     if model_path is not None:
         params["model_path"] = model_path
     return train(task=cfg.task, model=model, loss=loss, **params)
@@ -382,7 +392,14 @@ def predict(weights: PathArg,
             cfg = checkpoint_to_train_config(peek_checkpoint(resolved_weights))
 
     if cfg is not None:
-        net = _restore_run(cfg, model_path=resolved_weights, **overrides)
+        # base_dir и явный model= передаются в запуск: относительные
+        # input_dir/output_dir резолвятся относительно base_dir (как в ветке
+        # lv.load), а model= приоритетнее model_name из конфига
+        overrides = dict(overrides)
+        if model is not None:
+            overrides["model"] = model
+        net = _restore_run(cfg, model_path=resolved_weights,
+                           base_dir=base_dir, **overrides)
     else:
         net = load(task=task or "segmentation", weights=resolved_weights, model=model,
                    base_dir=base_dir, **overrides)

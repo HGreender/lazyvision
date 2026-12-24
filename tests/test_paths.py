@@ -164,6 +164,33 @@ class TestFacadePaths:
         # входная папка не тронута, выходные артефакты на месте
         assert len(list(img_dir.glob("*.png"))) == 4
 
+    def test_predict_magic_weights_base_dir(self, tmp_path, monkeypatch):
+        """Регрессия: ветка «магии весов» (run_config.json после fit()) резолвит
+        относительные input_dir/output_dir относительно base_dir, а не CWD;
+        явный оверрайд model= не конфликтует с моделью из конфига."""
+        _make_tiny_dataset(tmp_path)
+        net = lv.train(task="segmentation", model=TinySegModel(), loss="dice_bce",
+                       base_dir=tmp_path,
+                       train_img_dirs=["imgs"], train_mask_dirs=["masks"],
+                       image_size=(32, 32), epochs=1, batch_size=2,
+                       device_id=-1, num_workers=0, verbose=False)
+        net.fit(save_model_path="models/best.pth", save_logs_path="logs/train.json")
+        assert (tmp_path / "models" / "run_config.json").exists()
+
+        # предикт из другого CWD: при потерянном base_dir выход уехал бы в CWD
+        other = tmp_path / "cwd"
+        other.mkdir()
+        monkeypatch.chdir(other)
+        lv.predict(weights="models/best.pth",
+                   input_dir="imgs",
+                   output_dir="predictions",
+                   model=TinySegModel(),
+                   base_dir=tmp_path,
+                   predict_kwargs={"batch_size": 2, "num_workers": 0,
+                                   "save_overlay": False, "save_concat": False})
+        assert (tmp_path / "predictions" / "masks").is_dir()
+        assert not (other / "predictions").exists()
+
     def test_predict_accepts_path_objects(self, tmp_path):
         img_dir, _ = _make_tiny_dataset(tmp_path)
         weights = tmp_path / "best_model.pth"
