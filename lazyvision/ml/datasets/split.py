@@ -56,7 +56,7 @@ def create_train_val_datasets_from_multiple_dirs(
         crops_per_page: Число кропов на страницу в режиме 'random'.
         positive_crop_prob: Вероятность того, что центр кропа берётся из GT-бабла.
         crop_seed: Seed генерации кропов; по умолчанию seed.
-        coarse_prior: Вариант 2 — грубый приор вторым каналом входа;
+        coarse_prior: грубый приор вторым каналом входа;
             см. :class:`MultiDirsDataset`.
         coarse_size: Сторона грубой сетки приора.
 

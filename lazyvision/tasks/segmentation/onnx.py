@@ -35,7 +35,7 @@ class OnnxExportMixin:
 
     def export_to_onnx(
             self,
-            onnx_path: PathArg = './fml_data/models/model.onnx',
+            onnx_path: PathArg = './outputs/models/model.onnx',
             input_shape: tuple[int, ...] | None = None,
             opset_version: int = 17,
             dynamic_axes: dict | None = None

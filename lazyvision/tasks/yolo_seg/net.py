@@ -258,7 +258,7 @@ class YoloSegNet(FastModel):
 
     def fit(
             self,
-            save_model_path: PathArg = './fml_data/models/best_model.pt',
+            save_model_path: PathArg = './outputs/models/best_model.pt',
             save_logs_path: PathArg | None = None,
             save_checkpoint_path: PathArg | None = None,
             auto_save_config: bool = True,
@@ -416,7 +416,7 @@ class YoloSegNet(FastModel):
     def predict_folder(
             self,
             input_dir: PathArg,
-            output_dir: PathArg = './fml_data/predictions/',
+            output_dir: PathArg = './outputs/predictions/',
             conf: float = 0.25,
             mask_suffix: str = '_mask',
             save_images: bool = False,

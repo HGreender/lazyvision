@@ -90,14 +90,14 @@ class SegmentationPredictor:
         self.tile_stitch_mode = tile_stitch_mode
         self.tiled_mean = tiled_mean
         self.tiled_std = tiled_std
-        # Вариант 2: глобальная (грубая) модель для приора при инференсе
+        # Глобальная (грубая) модель для приора при инференсе
         self.coarse_model = coarse_model
         self.coarse_size = coarse_size
 
     # ------------------------------------------------------------------ ядро
 
     def _coarse_prior_map(self, image_rgb: np.ndarray) -> np.ndarray | None:
-        """Грубый приор для тайлового инференса (вариант 2).
+        """Грубый приор для тайлового инференса.
 
         Глобальная модель по сжатой странице (длинная сторона ``coarse_size``)
         → карта вероятностей → билинейный апсемйл в нативный масштаб.
@@ -239,7 +239,7 @@ class SegmentationPredictor:
 
     def predict_folder(self,
                        input_dir: PathArg,
-                       output_dir: PathArg = './fml_data/predictions/',
+                       output_dir: PathArg = './outputs/predictions/',
                        threshold: float = 0.5,
                        save_masks: bool = True,
                        save_concat: bool = True,
@@ -491,7 +491,7 @@ class SegmentationPredictor:
 
     def visualize_folder(self,
                          input_dir: PathArg,
-                         output_dir: PathArg = './fml_data/heatmap_viz/',
+                         output_dir: PathArg = './outputs/heatmap_viz/',
                          min_threshold: float = 1e-5,
                          class_idx: int = 0,
                          use_tiling: bool | None = None):

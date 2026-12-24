@@ -56,9 +56,8 @@ def _torchvision_model(name: str):
 for _name in ("resnet18", "resnet50", "efficientnet_b0", "mobilenet_v3_small"):
     MODEL_REGISTRY.register(_name, task="classification")(_torchvision_model(_name))
 
-# Лосс классификации — через реестр (единственная точка правды): раньше
-# ClassificationNet хардкодил torch.nn.CrossEntropyLoss(), игнорируя
-# default_loss задачи. Теперь loss_name резолвится здесь же.
+# Лосс классификации — через реестр (единственная точка правды):
+# loss_name резолвится здесь же, а не хардкодится в ClassificationNet.
 LOSS_REGISTRY.add("cross_entropy", "torch.nn:CrossEntropyLoss",
                   task="classification")
 
@@ -100,8 +99,8 @@ class ClassificationTrainer:
             extra_stats_fn=extra_stats,
         )
 
-    def fit(self, epochs: int, save_path: PathArg = './fml_data/models/best_classifier.pth'):
-        """Обучение; возвращает best_loss (совместимость со старым API)."""
+    def fit(self, epochs: int, save_path: PathArg = './outputs/models/best_classifier.pth'):
+        """Обучение; возвращает best_loss."""
         result = self._engine.fit(epochs=epochs, save_path=save_path)
         return result["best_loss"]
 
@@ -256,7 +255,7 @@ class ClassificationNet(FastModel):
         }
 
     def fit(self,
-            save_model_path: PathArg = './fml_data/models/best_classifier.pth',
+            save_model_path: PathArg = './outputs/models/best_classifier.pth',
             auto_save_config: bool = True,
             auto_save_metadata: bool = True):
         if self.trainer is None:
@@ -313,7 +312,7 @@ class ClassificationNet(FastModel):
     # в predict_folder() (см. lazyvision/protocol.py)
 
     def predict_folder(self, input_dir: PathArg,
-                       output_dir: PathArg = './fml_data/class_predictions/'):
+                       output_dir: PathArg = './outputs/class_predictions/'):
         """Пакетный предикт папки; сохраняет CSV с классами и вероятностями."""
         import csv
 
@@ -349,9 +348,6 @@ class ClassificationNet(FastModel):
 
 def build_classification(model: str | None = None, loss: str | None = None, **kwargs: Any):
     """Builder задачи классификации для фасада lv.train(task='classification', ...).
-
-    ``loss`` теперь честно доходит до модели: раньше он игнорировался, а
-    ClassificationNet хардкодил CrossEntropyLoss.
     """
     return ClassificationNet(model_name=model, loss_name=loss, **kwargs)
 

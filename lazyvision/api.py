@@ -277,7 +277,7 @@ def _validate_model_task(model: Any, task: str) -> None:
 
 
 def load(task: str = "segmentation",
-         weights: PathArg = "./fml_data/models/best_model.pth",
+         weights: PathArg = "./outputs/models/best_model.pth",
          model: str | None = None,
          base_dir: PathArg | None = None,
          **overrides: Any):
@@ -333,7 +333,7 @@ def _restore_run(cfg, model_path: PathArg | None = None, **overrides):
 
 def predict(weights: PathArg,
             input_dir: PathArg,
-            output_dir: PathArg = "./fml_data/predictions/",
+            output_dir: PathArg = "./outputs/predictions/",
             task: str | None = None,
             model: str | None = None,
             base_dir: PathArg | None = None,

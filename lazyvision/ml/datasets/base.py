@@ -57,7 +57,7 @@ class TiledPairsDataset(Dataset):
             positive_crop_prob: Вероятность того, что центр кропа берётся из GT-бабла.
             crop_seed: Seed генерации кропов.
             min_pixels_threshold: Минимум positive-пикселей для positive-кропа.
-            coarse_prior: Вариант 2 — второй канал входа: грубый приор страницы
+            coarse_prior: второй канал входа: грубый приор страницы
                 (GT + деградация). Требует 2-канальную модель
                 (efficientnetb4_unet++_2ch); изображение отдаётся 2-канальным
                 (grayscale + приор).
@@ -117,7 +117,7 @@ class TiledPairsDataset(Dataset):
         if mask is None:
             raise FileNotFoundError(f"Could not read mask: {mask_path}")
 
-        # Вариант 2: грубый приор — второй канал входа (grayscale + приор).
+        # Грубый приор — второй канал входа (grayscale + приор).
         # Seed детерминирован на пару (страница, эпоха): не зависит от порядка
         # обращения датасета (workers), деградация меняется между эпохами.
         if self.coarse_prior:

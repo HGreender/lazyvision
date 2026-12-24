@@ -55,7 +55,7 @@ class SegmentationConfig:
     positive_crop_prob: float = 0.5
     tile_pad_value: int = 0
     tile_stitch_mode: str = "mean"
-    # Вариант 2 (coarse prior): контекст страницы вторым каналом входа.
+    # Грубый приор (coarse prior): контекст страницы вторым каналом входа.
     # Датасет отдаёт 2 канала (grayscale + грубый приор с деградацией);
     # модель обязана быть 2-канальной (efficientnetb4_unet++_2ch).
     coarse_prior: bool = False

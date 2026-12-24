@@ -190,8 +190,8 @@ class SegmentationNet(OnnxExportMixin, InferenceMixin, FastModel):
 
         self.epochs = epochs
         self.metric_names = metric_names
-        # classes: атрибут сохраняется — поле схемы конфига (раньше не сохранялось
-        # и молча выпадало из сериализуемого конфига _config_params)
+        # classes: атрибут сохраняется — поле схемы конфига (входит в
+        # сериализуемый конфиг _config_params)
         self.classes = classes
 
         # Аугментации нужны всегда
@@ -209,7 +209,7 @@ class SegmentationNet(OnnxExportMixin, InferenceMixin, FastModel):
             raise ValueError(f"tile_stitch_mode должен быть 'mean' или 'max', получен {tile_stitch_mode}")
         self.tile_pad_value = tile_pad_value
         self.tile_stitch_mode = tile_stitch_mode
-        # Вариант 2: грубый приор-канал (контекст страницы вторым каналом);
+        # Грубый приор-канал (контекст страницы вторым каналом);
         # проверка согласованности с каналами модели — ниже, после создания модели
         self.coarse_prior = coarse_prior
         self.coarse_size = coarse_size
@@ -438,8 +438,8 @@ class SegmentationNet(OnnxExportMixin, InferenceMixin, FastModel):
         self.model.to(self.device)
     def fit(
             self,
-            save_model_path: PathArg = './fml_data/models/best_model.pth',
-            save_logs_path: PathArg = './fml_data/logs/training_logs.json',
+            save_model_path: PathArg = './outputs/models/best_model.pth',
+            save_logs_path: PathArg = './outputs/logs/training_logs.json',
             save_checkpoint_path: PathArg | None = None,
             load_checkpoint_path: PathArg | None = None,
             auto_save_config: bool = True,
@@ -451,10 +451,10 @@ class SegmentationNet(OnnxExportMixin, InferenceMixin, FastModel):
         По умолчанию ``best.pth`` сохраняется жирным чекпоинтом (веса +
         задача + параметры запуска + метаданные в одном файле —
         ``lv.predict`` восстанавливает запуск из одного файла). Голые JSON
-        (``run_config.json``/``run_metadata.json``) пишутся как раньше —
+        (``run_config.json``/``run_metadata.json``) пишутся всегда —
         отключаются флагами ``auto_save_config``/``auto_save_metadata``;
         жирный формат отключается ``fat_checkpoint=False`` (тогда на диске
-        остаётся обычный state_dict, как до введения формата).
+        остаётся обычный state_dict).
         """
         if self.trainer is None:
             raise RuntimeError(

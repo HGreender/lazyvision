@@ -61,7 +61,7 @@ class MultiDirsDataset(TiledPairsDataset):
             positive_crop_prob: Вероятность того, что центр кропа берётся из GT-бабла.
             crop_seed: Seed генерации кропов.
             min_pixels_threshold: Минимум positive-пикселей для positive-кропа.
-            coarse_prior: Вариант 2 — грубый приор вторым каналом входа
+            coarse_prior: грубый приор вторым каналом входа
                 (требует 2-канальной модели); см. :class:`TiledPairsDataset`.
             coarse_size: Сторона грубой сетки приора.
         """

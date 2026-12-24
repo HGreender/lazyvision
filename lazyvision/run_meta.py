@@ -73,7 +73,7 @@ def _logs_summary(net) -> dict:
     """Сводка логов обучения: best loss и метрики финальной эпохи.
 
     Принимает оба формата: ``EpochsData`` (возвращает ``Engine.fit``) и
-    ``EpochsLogger`` (старый API — объект с вложенным ``epoch_logs``).
+    ``EpochsLogger`` (объект с вложенным ``epoch_logs``).
     """
     logs = getattr(net, "train_logs", None)
     if logs is None:

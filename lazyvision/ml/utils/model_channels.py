@@ -2,7 +2,7 @@
 
 Модуль сохранён для обратной совместимости импортов
 (``lazyvision.ml.utils`` / ``lazyvision.ml.utils.model_channels``);
-канальный контракт теперь описан в ``lazyvision/ml/channels.py``.
+канальный контракт описан в ``lazyvision.ml.channels``.
 """
 from lazyvision.ml.channels import get_model_in_channels  # noqa: F401
 

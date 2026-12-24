@@ -82,14 +82,14 @@ net = lv.train(task="segmentation",
                 loss="dice_focal",
                 train_img_dirs=["data/imgs"],
                 train_mask_dirs=["data/masks"])
-net.fit()                       # -> ./fml_data/models/best_model.pth (+ run_config.json)
+net.fit()                       # -> ./outputs/models/best_model.pth (+ run_config.json)
 
 # инференс одной строкой: задача и архитектура восстанавливаются из run_config.json,
 # который fit() кладёт рядом с весами — task/model указывать не нужно:
 lv.predict("best_model.pth", "new_images/", "out/")
 ```
 
-### Грубый приор-канал (вариант 2)
+### Грубый приор-канал
 
 Контекст всей страницы вторым каналом входа: тайловая модель видит и детали
 бабла (нативный масштаб), и контекст страницы (грубый приор).
@@ -338,7 +338,7 @@ lazyvision/
 (используйте `SegmentationNet` / `SegmentationOptuna`), `TrainConfig.from_lazy_net()`
 (используйте `TrainConfig.from_net()`), shim-пакет `lazyvision.lazy/`
 (используйте `lazyvision.tasks.segmentation` или корень `lazyvision`).
-Дефолтный каталог артефактов — `./fml_data/` (ранее `./lazy_data/`).
+Дефолтный каталог артефактов — `./outputs/`.
 
 Внутренний `ml/trainer/Trainer` удалён: сегментация и классификация обучаются
 на едином `Engine` (Optuna-прuning и resume из логов переехали в него как

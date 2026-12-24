@@ -173,7 +173,7 @@ def tiled_predict_probs(
         stitch_mode: способ объединения в зонах перекрытия: "mean" (усреднение)
             или "max" (максимум — убирает обрезки на швах тайлов).
         prior_map: грубый приор в нативном масштабе (H, W) float [0, 1] для
-            2-канальных моделей (grayscale + приор, вариант 2); обязателен,
+            2-канальных моделей (grayscale + приор); обязателен,
             когда у модели 2 канала входа.
 
     Returns:
@@ -197,7 +197,7 @@ def tiled_predict_probs(
 
     tiles, coords = split_into_tiles(image, tile_size, stride, pad_value=pad_value)
 
-    # Вариант 2: 2-канальная модель — на каждый тайл grayscale + грубый приор
+    # 2-канальная модель — на каждый тайл grayscale + грубый приор
     # (приор в нативном масштабе режется тем же окном, что и изображение)
     if in_channels == 2:
         if prior_map is None:

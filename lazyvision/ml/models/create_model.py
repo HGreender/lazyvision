@@ -90,7 +90,7 @@ def efficientnetb4_unetpp_1_channel(classes: list[str] = ['target_class'], activ
 
 def efficientnetb4_unetpp_2ch(classes: list[str] = ['target_class'], activation: str | None = None):
     """
-    Создание UNet++ с EfficientNet-B4, 2-канальный вход (вариант 2):
+    Создание UNet++ с EfficientNet-B4, 2-канальный вход:
     grayscale + грубый приор страницы (контекст). Датасет с coarse_prior=True
     отдаёт такой канал; приор-канал не нормализуется аугментациями (passthrough).
     """
