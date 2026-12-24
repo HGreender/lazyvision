@@ -39,10 +39,8 @@ jupyter lab      # или: jupyter notebook
 | 07 | [07_coarse_prior.ipynb](07_coarse_prior.ipynb) | Грубый приор-канал (вариант 2): пара моделей «глобальная (1ch) + тайловая (2ch)», деградация GT-приора как мостик train→inference, `coarse_prior`/`coarse_size`/`global_model_path`, «магия весов» для пары |
 | 08 | [08_fat_checkpoint.ipynb](08_fat_checkpoint.ipynb) | Жирный чекпоинт: веса + задача + конфиг + метаданные в одном `best.pth`, `peek_checkpoint`, инференс из одного файла (`lv.predict` без `run_config.json`), обратная совместимость (голый state_dict/resume/обёртки), флаги режимов артефактов `fit()` |
 
-## Legacy-ноутбуки
+## Прочие ноутбуки
 
-- `SegmentationNet_fit_inference.ipynb`, `checkpoint_using.ipynb` — примеры с прямым
-  API `SegmentationNet(...)` (работают, но рекомендуется фасад `lv.train()`).
-  Содержат пути-заглушки (`BASE_DIR = r'path_to_directory/'`) — перед запуском
-  замените их на реальные папки с данными.
-- `process_json_to_mask.ipynb` — обработка JSON-масок.
+- `process_json_to_mask.ipynb` — Обработка CVAT JSON-аннотаций в бинарные маски
+  (`process_json_to_mask`). Перед запуском замените пути-заглушки на реальные
+  папки с данными.
