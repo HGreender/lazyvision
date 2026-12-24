@@ -89,6 +89,43 @@ net.fit()                       # -> ./fml_data/models/best_model.pth (+ run_con
 lv.predict("best_model.pth", "new_images/", "out/")
 ```
 
+### Грубый приор-канал (вариант 2)
+
+Контекст всей страницы вторым каналом входа: тайловая модель видит и детали
+бабла (нативный масштаб), и контекст страницы (грубый приор).
+
+```python
+import lazyvision as lv
+
+# 1. Глобальная модель: обучение на сжатых страницах (пара через
+#    lv.ml.utils.coarse.resize_pair(image, mask, long_side=640))
+coarse = lv.train(task="segmentation", model="efficientnetb4_unet++_1ch",
+                  loss="iou_focal",
+                  train_img_dirs=["pages_coarse"], train_mask_dirs=["masks_coarse"],
+                  image_size=(640, 640), tile_size=None)
+coarse.fit(save_model_path="runs/coarse/best.pth")
+
+# 2. Тайловая модель с приор-каналом (модель обязана быть 2-канальной;
+#    global_model_path — веса глобальной модели для приора при инференсе)
+net = lv.train(task="segmentation", model="efficientnetb4_unet++_2ch",
+               loss="iou_focal",
+               train_img_dirs=["pages"], train_mask_dirs=["masks"],
+               tile_size=640, coarse_prior=True, coarse_size=256,
+               global_model_path="runs/coarse/best.pth")
+net.fit(save_model_path="runs/tiled/best.pth")
+
+# 3. Инференс: «магия весов» — global_model_path уже в run_config.json
+lv.predict("runs/tiled/best.pth", "pages_new/", "out/")
+```
+
+- При обучении приор = GT-маска с деградацией (джиттер ±2 ячейки грубой сетки,
+  blur, dropout 10% — промах модели): мостик train→inference;
+- При инференсе приор = предсказание глобальной модели на сжатой странице
+  (`coarse_size`), апсемлется в нативный масштаб и режется вместе с тайлами;
+- `coarse_prior` и число каналов модели сверяются в конструкторе (ранняя ошибка);
+- `global_model_path` попадает в `run_config.json` рядом с весами — `lv.predict`
+  восстанавливает пару моделей без дополнительных аргументов.
+
 ### COCO-аннотации
 
 Формат COCO (экспорт Roboflow/CVAT/аннотационных инструментов) определяется

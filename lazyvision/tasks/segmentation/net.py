@@ -67,6 +67,7 @@ class SegmentationNet(OnnxExportMixin, InferenceMixin, FastModel):
             tile_stitch_mode: str = _CFG_DEFAULTS["tile_stitch_mode"],
             coarse_prior: bool = _CFG_DEFAULTS["coarse_prior"],
             coarse_size: int = _CFG_DEFAULTS["coarse_size"],
+            global_model_path: PathArg = _CFG_DEFAULTS["global_model_path"],
             train_img_dirs: list[PathArg] = _CFG_DEFAULTS["train_img_dirs"],
             train_mask_dirs: list[PathArg] = _CFG_DEFAULTS["train_mask_dirs"],
             val_img_dirs: list[PathArg] = _CFG_DEFAULTS["val_img_dirs"],
@@ -207,6 +208,15 @@ class SegmentationNet(OnnxExportMixin, InferenceMixin, FastModel):
         # проверка согласованности с каналами модели — ниже, после создания модели
         self.coarse_prior = coarse_prior
         self.coarse_size = coarse_size
+        # Глобальная (грубая) модель для приора при инференсе (frozen);
+        # обучается отдельно и грузится по global_model_path (run_config)
+        self.global_model_path = resolve_path(global_model_path, self.base_dir)
+        self.coarse_model = None
+        if self.coarse_prior and self.global_model_path is not None:
+            self.coarse_model = self._load_coarse_model(self.global_model_path)
+        elif self.coarse_prior and self.verbose:
+            logger.warning("coarse_prior=True, но global_model_path не задан: "
+                           "приор при инференсе недоступен (обучение не затронуто)")
 
         # Выбор пайплайна аугментаций под число каналов модели + проверка каналов
         # (grayscale-адаптация для 1-канальных моделей — в lazy/augmentations.py)
@@ -269,6 +279,27 @@ class SegmentationNet(OnnxExportMixin, InferenceMixin, FastModel):
 
         self.train_logs = None
         self._predictor = None
+
+    def _load_coarse_model(self, path: Path) -> nn.Module:
+        """Глобальная (1-канальная) модель для грубого приора при инференсе.
+
+        Архитектура фиксирована (``efficientnetb4_unet++_1ch``), веса — с диска;
+        чекпоунт-обёртки (``model``/``state_dict``) разбираются автоматически.
+        """
+        import torch
+
+        from lazyvision.registry import MODEL_REGISTRY
+        coarse: nn.Module = MODEL_REGISTRY.create("efficientnetb4_unet++_1ch",
+                                                  classes=self.classes)
+        state = torch.load(path, map_location=self.device, weights_only=True)
+        if isinstance(state, dict):
+            for key in ("model", "state_dict", "model_state"):
+                if key in state:
+                    state = state[key]
+                    break
+        coarse.load_state_dict(state)
+        coarse.eval().to(self.device)
+        return coarse
 
     @classmethod
     def from_config(cls, config: SegmentationConfig | dict, **overrides):

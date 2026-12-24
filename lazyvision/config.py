@@ -60,6 +60,9 @@ class SegmentationConfig:
     # модель обязана быть 2-канальной (efficientnetb4_unet++_2ch).
     coarse_prior: bool = False
     coarse_size: int = 256
+    # Путь к весам глобальной (грубой) модели для приора при инференсе;
+    # попадает в run_config.json — lv.predict восстанавливает пару моделей
+    global_model_path: PathArg | None = None
     train_ratio: float = 0.8
     train_val_seed: int = 42
     early_stopping_threshold: int = 10

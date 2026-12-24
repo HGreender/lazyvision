@@ -46,6 +46,8 @@ class InferenceMixin:
                 tile_stitch_mode=self.tile_stitch_mode,
                 tiled_mean=self._tiled_mean,
                 tiled_std=self._tiled_std,
+                coarse_model=getattr(self, "coarse_model", None),
+                coarse_size=getattr(self, "coarse_size", 256),
             )
         return self._predictor
 

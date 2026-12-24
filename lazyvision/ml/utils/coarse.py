@@ -9,14 +9,26 @@
   * ``upsample_prior`` — грубая карта вероятностей глобальной модели →
     нативный масштаб для тайлового инференса.
 """
+from typing import overload
+
 import cv2
 import numpy as np
 
 __all__ = ["resize_pair", "make_coarse_prior", "upsample_prior"]
 
 
+@overload
+def resize_pair(image: np.ndarray, mask: None,
+                long_side: int) -> np.ndarray: ...
+
+
+@overload
+def resize_pair(image: np.ndarray, mask: np.ndarray,
+                long_side: int) -> tuple[np.ndarray, np.ndarray]: ...
+
+
 def resize_pair(image: np.ndarray, mask: np.ndarray | None,
-                long_side: int) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
+                long_side: int):
     """Ресайл пары «страница+маска» так, чтобы длинная сторона = ``long_side``.
 
     Изображение — INTER_AREA; маска — INTER_AREA с бинаризацией (>127):

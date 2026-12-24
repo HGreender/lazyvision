@@ -147,7 +147,8 @@ def tiled_predict_probs(
         mean: list[float] | None = None,
         std: list[float] | None = None,
         pad_value: int = 0,
-        stitch_mode: str = "mean"
+        stitch_mode: str = "mean",
+        prior_map: np.ndarray | None = None
 ) -> np.ndarray:
     """
     Карта вероятностей в нативном разрешении изображения по перекрывающимся тайлам.
@@ -171,6 +172,9 @@ def tiled_predict_probs(
             (0 — чёрный, 255 — белый, например, для фона манги).
         stitch_mode: способ объединения в зонах перекрытия: "mean" (усреднение)
             или "max" (максимум — убирает обрезки на швах тайлов).
+        prior_map: грубый приор в нативном масштабе (H, W) float [0, 1] для
+            2-канальных моделей (grayscale + приор, вариант 2); обязателен,
+            когда у модели 2 канала входа.
 
     Returns:
         Карта вероятностей (H, W) float32 в [0, 1] в нативном масштабе.
@@ -192,6 +196,26 @@ def tiled_predict_probs(
         image = np.stack([image] * 3, axis=-1)
 
     tiles, coords = split_into_tiles(image, tile_size, stride, pad_value=pad_value)
+
+    # Вариант 2: 2-канальная модель — на каждый тайл grayscale + грубый приор
+    # (приор в нативном масштабе режется тем же окном, что и изображение)
+    if in_channels == 2:
+        if prior_map is None:
+            raise ValueError(
+                "Модель 2-канальная (grayscale + приор): передайте prior_map "
+                "(грубая маска страницы в нативном масштабе)")
+        prior_u8 = (np.clip(prior_map, 0.0, 1.0) * 255.0).astype(np.uint8)
+        tiles_2ch = []
+        for tile, (y0, x0) in zip(tiles, coords, strict=True):
+            if tile.ndim == 2:
+                gray = tile
+            elif tile.shape[-1] == 3:
+                gray = cv2.cvtColor(tile, cv2.COLOR_RGB2GRAY)
+            else:
+                gray = tile[..., 0]
+            tiles_2ch.append(np.stack(
+                [gray, crop_tile_padded(prior_u8, y0, x0, tile_size)], axis=-1))
+        tiles = tiles_2ch
 
     was_training = model.training
     model.eval()

@@ -76,7 +76,9 @@ class SegmentationPredictor:
                  tile_pad_value: int = 0,
                  tile_stitch_mode: str = "mean",
                  tiled_mean: list[float] | None = None,
-                 tiled_std: list[float] | None = None):
+                 tiled_std: list[float] | None = None,
+                 coarse_model=None,
+                 coarse_size: int = 256):
         if model is None:
             raise RuntimeError("Модель не инициализирована. Невозможно выполнить предсказание.")
         self.model = model
@@ -88,8 +90,42 @@ class SegmentationPredictor:
         self.tile_stitch_mode = tile_stitch_mode
         self.tiled_mean = tiled_mean
         self.tiled_std = tiled_std
+        # Вариант 2: глобальная (грубая) модель для приора при инференсе
+        self.coarse_model = coarse_model
+        self.coarse_size = coarse_size
 
     # ------------------------------------------------------------------ ядро
+
+    def _coarse_prior_map(self, image_rgb: np.ndarray) -> np.ndarray | None:
+        """Грубый приор для тайлового инференса (вариант 2).
+
+        Глобальная модель по сжатой странице (длинная сторона ``coarse_size``)
+        → карта вероятностей → билинейный апсемйл в нативный масштаб.
+        ``None``, если глобальная модель не задана (предикт 2-канальной
+        модели без неё завершится понятной ошибкой в ``tiled_predict_probs``).
+        """
+        if self.coarse_model is None:
+            return None
+        from lazyvision.ml.utils.coarse import resize_pair, upsample_prior
+        resized = resize_pair(image_rgb, None, self.coarse_size)
+        gray = (cv2.cvtColor(resized, cv2.COLOR_RGB2GRAY)
+                if resized.ndim == 3 else resized)
+        h, w = gray.shape
+        # Свёрточные модели (smp) требуют кратность 32: дополняем края чёрным
+        # (как tile_pad_value=0), после инференса срезаем padding обратно
+        pad_h = (32 - h % 32) % 32
+        pad_w = (32 - w % 32) % 32
+        if pad_h or pad_w:
+            gray = cv2.copyMakeBorder(gray, 0, pad_h, 0, pad_w,
+                                      cv2.BORDER_CONSTANT, value=0)
+        x = torch.from_numpy(gray.astype(np.float32) / 255.0)[None, None].to(self.device)
+        x = (x - 0.485) / 0.229  # imagenet-статистика grayscale-канала
+        with torch.no_grad():
+            out = self.coarse_model(x)
+        probs = torch.sigmoid(out).squeeze().cpu().numpy()
+        if pad_h or pad_w:
+            probs = probs[:h, :w]
+        return upsample_prior(probs, image_rgb.shape[:2])
 
     def predict_array(self,
                       image_rgb: np.ndarray,
@@ -118,6 +154,7 @@ class SegmentationPredictor:
                 std=self.tiled_std,
                 pad_value=self.tile_pad_value,
                 stitch_mode=self.tile_stitch_mode,
+                prior_map=self._coarse_prior_map(image_rgb),
             )
             binary_mask = (prob_map >= threshold).astype(np.uint8)
             if return_probabilities:
@@ -307,6 +344,7 @@ class SegmentationPredictor:
                             std=self.tiled_std,
                             pad_value=self.tile_pad_value,
                             stitch_mode=self.tile_stitch_mode,
+                            prior_map=self._coarse_prior_map(item['image_rgb']),
                         )
                         orig_w, orig_h = item['original_size']
                         name, ext = os.path.splitext(item['filename'])
