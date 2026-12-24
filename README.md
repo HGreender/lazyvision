@@ -66,7 +66,7 @@ result = lv.run("data/", name="exp1", test_dir="test/")
 lazyvision run data/ --name exp1 --test-dir test/   # train → fit → predict одной командой
 lazyvision train data/                       # задача и формат определяются автоматически
 lazyvision train data/ --task segmentation --model efficientnetb4_unet --epochs 10
-lazyvision predict runs/best.pth new_images/ out/   # задача — из run_config.json рядом с весами
+lazyvision predict runs/best.pth new_images/ out/   # задача — из run_config.json или жирного чекпоинта
 lazyvision list model --task classification  # что доступно
 lazyvision info efficientnetb4_unet          # метаданные: task, in_channels, pretrained
 ```
@@ -222,20 +222,32 @@ lv.info("efficientnetb4_unet")  # {'task': 'segmentation', 'in_channels': 3, 'pr
 
 ## Воспроизводимость запусков
 
-`fit()` автоматически кладёт рядом с весами два файла:
+`fit()` сохраняет **жирный чекпоинт** — один самодостаточный файл `best.pth`:
+веса + задача + параметры запуска + метаданные обучения (формат
+`lazyvision-checkpoint` v1; совместим с `torch.load(..., weights_only=True)`).
+`lv.predict` восстанавливает запуск из одного такого файла.
+
+Дополнительно (по умолчанию) рядом с весами кладутся читаемые JSON:
 
 - `run_config.json` — входные параметры запуска (воспроизводимость);
 - `run_metadata.json` — итог обучения: timestamp, версии библиотеки/Python/torch,
   git-коммит, устройство, размеры датасетов, best loss, метрики, длительность.
 
+Однофайловый режим (без JSON рядом):
+`net.fit(..., auto_save_config=False, auto_save_metadata=False)`.
+Обычный state_dict вместо жирного чекпоинта: `fat_checkpoint=False`
+(старые файлы — голые state_dict, resume-чекпоинты и обёртки `model`/
+`state_dict` — читаются наравне, загрузчики не ломаются).
+
 Конфиг сериализуется в JSON и восстанавливается одной строкой:
 
 ```python
-net.fit(save_model_path="runs/best.pth")   # рядом: run_config.json + run_metadata.json
+net.fit(save_model_path="runs/best.pth")   # жирный best.pth + run_config.json + run_metadata.json
 net.save_config("runs/run_config.json")    # снимок параметров вручную
 
 # позже — восстановление того же запуска:
 net2 = lv.from_config("runs/run_config.json", model_path="runs/best.pth")
+lv.predict("runs/best.pth", "new_images/", "out/")  # достаточно одного best.pth
 ```
 
 ## Расширение без правки ядра

@@ -347,15 +347,19 @@ def predict(weights: PathArg,
 
         lv.predict("runs/latest/best.pth", "new_images/", "out/")
 
-    Если конфига нет — используются явные ``task`` (по умолчанию
-    "segmentation") и ``model``. Пути принимаются как ``str``, так и ``Path``;
-    относительные пути резолвятся относительно ``base_dir``.
+    Если ``run_config.json`` нет, но весы — жирный чекпоинт (``fit``
+    сохраняет такой по умолчанию), задача и параметры берутся из него:
+    чекпоинт самодостаточен. Если нет ни того, ни другого — используются
+    явные ``task`` (по умолчанию "segmentation") и ``model``. Пути
+    принимаются как ``str``, так и ``Path``; относительные пути резолвятся
+    относительно ``base_dir``.
 
     Args:
         weights: путь к .pth с весами.
         input_dir: папка с изображениями.
         output_dir: папка для результатов (masks/, overlays/, concat/ или CSV).
-        task: имя задачи; ``None`` — попробовать восстановить из run_config.json.
+        task: имя задачи; ``None`` — восстановить из run_config.json или
+            жирного чекпоинта (в самом файле весов).
         model: имя архитектуры или nn.Module (когда конфига нет).
         base_dir: базовая папка для относительных путей.
         predict_kwargs: аргументы для ``predict_folder`` (threshold, batch_size и т.д.).
@@ -366,10 +370,18 @@ def predict(weights: PathArg,
         raise ValueError("predict: путь к весам не задан")
     config_path = resolved_weights.parent / "run_config.json"
 
-    if task is None and config_path.exists():
-        # Магия весов: восстанавливаем запуск из run_config.json рядом с весами
-        from lazyvision.config import TrainConfig
-        cfg = TrainConfig.load(config_path)
+    cfg = None
+    if task is None:
+        if config_path.exists():
+            # Магия весов: восстанавливаем запуск из run_config.json рядом с весами
+            from lazyvision.config import TrainConfig
+            cfg = TrainConfig.load(config_path)
+        else:
+            # Жирный чекпоинт: задача и параметры лежат внутри самих весов
+            from lazyvision.checkpoint import checkpoint_to_train_config, peek_checkpoint
+            cfg = checkpoint_to_train_config(peek_checkpoint(resolved_weights))
+
+    if cfg is not None:
         net = _restore_run(cfg, model_path=resolved_weights, **overrides)
     else:
         net = load(task=task or "segmentation", weights=resolved_weights, model=model,

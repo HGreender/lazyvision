@@ -43,7 +43,10 @@ def _git_commit() -> str | None:
 def _torch_version() -> str | None:
     try:
         import torch
-        return torch.__version__
+        # str(): в некоторых torch-сборках torch.__version__ — объект
+        # TorchVersion (не str); в метаданные и жирный чекпоинт кладём
+        # примитив (иначе weights_only=True отказывается загружать файл)
+        return str(torch.__version__)
     except Exception:  # noqa: BLE001
         return None
 

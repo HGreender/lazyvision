@@ -17,6 +17,7 @@ import torch
 import torch.nn as nn
 from loguru import logger
 
+from lazyvision.checkpoint import extract_model_state
 from lazyvision.config import _CONFIG_FIELDS, SegmentationConfig, segmentation_defaults
 from lazyvision.data_module import SegmentationDataModule
 from lazyvision.engine import Engine, safe_torch_load
@@ -284,20 +285,14 @@ class SegmentationNet(OnnxExportMixin, InferenceMixin, FastModel):
         """Глобальная (1-канальная) модель для грубого приора при инференсе.
 
         Архитектура фиксирована (``efficientnetb4_unet++_1ch``), веса — с диска;
-        чекпоунт-обёртки (``model``/``state_dict``) разбираются автоматически.
+        чекпоинт-обёртки (``model``/``state_dict``), жирный чекпоинт и resume
+        разбираются :func:`extract_model_state`.
         """
-        import torch
-
         from lazyvision.registry import MODEL_REGISTRY
         coarse: nn.Module = MODEL_REGISTRY.create("efficientnetb4_unet++_1ch",
                                                   classes=self.classes)
-        state = torch.load(path, map_location=self.device, weights_only=True)
-        if isinstance(state, dict):
-            for key in ("model", "state_dict", "model_state"):
-                if key in state:
-                    state = state[key]
-                    break
-        coarse.load_state_dict(state)
+        state = safe_torch_load(path, self.device)
+        coarse.load_state_dict(extract_model_state(state))
         coarse.eval().to(self.device)
         return coarse
 
@@ -438,7 +433,8 @@ class SegmentationNet(OnnxExportMixin, InferenceMixin, FastModel):
             raise FileNotFoundError(f"Файл модели не найден: {resolved}")
 
         state_dict = safe_torch_load(resolved, self.device)
-        self.model.load_state_dict(state_dict)
+        # жирный чекпоинт / resume / старая обёртка — веса из любого формата
+        self.model.load_state_dict(extract_model_state(state_dict))
         self.model.to(self.device)
     def fit(
             self,
@@ -447,8 +443,19 @@ class SegmentationNet(OnnxExportMixin, InferenceMixin, FastModel):
             save_checkpoint_path: PathArg | None = None,
             load_checkpoint_path: PathArg | None = None,
             auto_save_config: bool = True,
-            auto_save_metadata: bool = True
+            auto_save_metadata: bool = True,
+            fat_checkpoint: bool = True
     ):
+        """Цикл обучения + артефакты запуска рядом с весами.
+
+        По умолчанию ``best.pth`` сохраняется жирным чекпоинтом (веса +
+        задача + параметры запуска + метаданные в одном файле —
+        ``lv.predict`` восстанавливает запуск из одного файла). Голые JSON
+        (``run_config.json``/``run_metadata.json``) пишутся как раньше —
+        отключаются флагами ``auto_save_config``/``auto_save_metadata``;
+        жирный формат отключается ``fat_checkpoint=False`` (тогда на диске
+        остаётся обычный state_dict, как до введения формата).
+        """
         if self.trainer is None:
             raise RuntimeError(
                 "Невозможно запустить fit(): не инициализирован Engine. "
@@ -502,6 +509,28 @@ class SegmentationNet(OnnxExportMixin, InferenceMixin, FastModel):
             except Exception as e:
                 if self.verbose:
                     logger.warning(f"Не удалось сохранить метаданные обучения: {e}")
+
+        # Жирный чекпоинт: весы + задача + параметры запуска + метаданные
+        # в одном файле. Engine во время fit хранит здесь же обычный
+        # state_dict лучших весов (семантика «best» с пере-сохранением при
+        # ре-калибровке BN не ломается) — перечитываем его и перезаписываем
+        # самодостаточным словарём. auto_save_config/auto_save_metadata —
+        # раздельные JSON остаются по умолчанию для читаемости артефактов.
+        if fat_checkpoint:
+            try:
+                from lazyvision.checkpoint import save_fat_checkpoint
+                from lazyvision.run_meta import collect_run_metadata
+
+                best_state = extract_model_state(
+                    safe_torch_load(resolved_model_path, self.device))
+                save_fat_checkpoint(
+                    resolved_model_path, best_state,
+                    task=self.task,
+                    config=dict(self.config.params),
+                    metadata=collect_run_metadata(self, duration_sec=duration_sec))
+            except Exception as e:
+                if self.verbose:
+                    logger.warning(f"Не удалось сохранить жирный чекпоинт: {e}")
 
     def _config_params(self) -> dict:
         """Сериализуемые параметры запуска (единый контракт FastModel)."""
