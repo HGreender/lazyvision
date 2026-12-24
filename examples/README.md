@@ -36,7 +36,7 @@ jupyter lab      # или: jupyter notebook
 | 04 | [04_extending.ipynb](04_extending.ipynb) | Расширение: свои модели/лоссы/задачи через `@lv.register_*`, декларативная `factory=`-регистрация, `ModelContext`, плагины (entry points) |
 | 05 | [05_yolo_segmentation.ipynb](05_yolo_segmentation.ipynb) | YOLO-seg (ultralytics): маски → YOLO-датасет, обучение, «магия весов»-предикт, артефакты запуска, кривые из логов, мультикласс, COCO |
 | 06 | [06_onnx_export.ipynb](06_onnx_export.ipynb) | Экспорт в ONNX: чужой state_dict с известной архитектурой (ручной `torch.onnx.export`), диагностика несовпадения параметров, `lv.register_model` → `lv.load` → `export_to_onnx`, экспорт обученной модели и из `run_config.json`, YOLO через ultralytics, валидация `onnx.checker` |
-| 07 | [07_coarse_prior.ipynb](07_coarse_prior.ipynb) | Грубый приор-канал (вариант 2): пара моделей «глобальная (1ch) + тайловая (2ch)», деградация GT-приора как мостик train→inference, `coarse_prior`/`coarse_size`/`global_model_path`, «магия весов» для пары |
+| 07 | [07_coarse_prior.ipynb](07_coarse_prior.ipynb) | Грубый приор-канал: пара моделей «глобальная (1ch) + тайловая (2ch)», деградация GT-приора как мостик train→inference, `coarse_prior`/`coarse_size`/`global_model_path`, «магия весов» для пары |
 | 08 | [08_fat_checkpoint.ipynb](08_fat_checkpoint.ipynb) | Жирный чекпоинт: веса + задача + конфиг + метаданные в одном `best.pth`, `peek_checkpoint`, инференс из одного файла (`lv.predict` без `run_config.json`), обратная совместимость (голый state_dict/resume/обёртки), флаги режимов артефактов `fit()` |
 
 ## Прочие ноутбуки
