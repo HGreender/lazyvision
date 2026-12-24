@@ -23,3 +23,7 @@ def get_classification_augmentation(phase: str = 'train',
         transforms += [A.HorizontalFlip(p=0.5), A.VerticalFlip(p=0.1)]
     transforms += [A.Normalize(mean=MEAN, std=STD), ToTensorV2()]
     return A.Compose(transforms)
+
+
+# Канальный контракт: классификационные модели ждут RGB-вход (3 канала).
+get_classification_augmentation.output_channels = 3

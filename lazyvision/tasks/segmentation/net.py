@@ -4,7 +4,7 @@
 (конструктор, fit/fit_with_optuna, загрузка весов, логи). Вспомогательная
 логика вынесена в связные подмодули пакета ``tasks/segmentation/``:
 
-- ``augmentations.py`` — подбор пайплайнов аугментаций;
+- ``augmentations.py`` — шим: канальный контракт живёт в ``lazyvision.ml.channels``;
 - ``onnx.py`` — ``OnnxExportMixin`` (экспорт в ONNX);
 - ``inference_mixin.py`` — ``InferenceMixin`` (predict/visualize-делегаты).
 """
@@ -22,12 +22,16 @@ from lazyvision.config import _CONFIG_FIELDS, SegmentationConfig, segmentation_d
 from lazyvision.data_module import SegmentationDataModule
 from lazyvision.engine import Engine, safe_torch_load
 from lazyvision.ml.augmentations import get_imagenet_encoder_augmentation
+from lazyvision.ml.channels import (
+    build_augmentations,
+    check_prior_consistency,
+    get_model_in_channels,
+)
 from lazyvision.ml.metrics import get_segmentation_metrics
-from lazyvision.ml.utils import get_device, get_model_in_channels, resolve_stride
+from lazyvision.ml.utils import get_device, resolve_stride
 from lazyvision.paths import PathArg, resolve_path, resolve_path_list
 from lazyvision.protocol import FastModel
 from lazyvision.registry import LOSS_REGISTRY, MODEL_REGISTRY, ModelContext
-from lazyvision.tasks.segmentation.augmentations import build_augmentations
 from lazyvision.tasks.segmentation.inference_mixin import InferenceMixin
 from lazyvision.tasks.segmentation.onnx import OnnxExportMixin
 from lazyvision.visualization import plot_epochs_data
@@ -220,14 +224,10 @@ class SegmentationNet(OnnxExportMixin, InferenceMixin, FastModel):
                            "приор при инференсе недоступен (обучение не затронуто)")
 
         # Выбор пайплайна аугментаций под число каналов модели + проверка каналов
-        # (grayscale-адаптация для 1-канальных моделей — в lazy/augmentations.py)
+        # (канальный контракт — lazyvision.ml.channels: check_prior_consistency,
+        # resolve_augmentation и пробник внутри build_augmentations)
         model_channels = get_model_in_channels(self.model)
-        if model_channels is not None and coarse_prior != (model_channels == 2):
-            raise ValueError(
-                f"coarse_prior={coarse_prior} не согласуется с числом каналов модели "
-                f"({model_channels}): приор требует 2-канальную модель "
-                f"(efficientnetb4_unet++_2ch), и 2-канальная модель без "
-                f"coarse_prior неприменима — датасет отдаёт RGB/grayscale")
+        check_prior_consistency(model_channels, coarse_prior)
         (self.augmentation_fn, self.train_augmentation, self.val_augmentation,
          (self._tiled_mean, self._tiled_std)) = build_augmentations(
             augmentation_fn, model_channels, image_size,

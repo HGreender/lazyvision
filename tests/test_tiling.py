@@ -373,7 +373,7 @@ def test_tiled_predict_probs_normalization():
 def test_norm_from_augmentation():
     """_norm_from_augmentation достаёт mean/std из val-пайплайна аугментаций."""
     from lazyvision.ml.augmentations import get_manga_panel_bubble_augmentation
-    from lazyvision.tasks.segmentation.augmentations import _norm_from_augmentation
+    from lazyvision.ml.channels import _norm_from_augmentation
 
     aug = get_manga_panel_bubble_augmentation(phase='valid', size=(640, 640))
     mean, std = _norm_from_augmentation(aug)

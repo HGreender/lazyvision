@@ -19,9 +19,9 @@ from loguru import logger
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
+from lazyvision.ml.channels import get_model_in_channels
 from lazyvision.ml.datasets import InferenceDataset
 from lazyvision.ml.utils import (
-    get_model_in_channels,
     postprocess_prediction,
     preprocess_image_array_for_model,
     tiled_predict_probs,

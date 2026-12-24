@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 import torch
 
-from .model_channels import get_model_in_channels
+from lazyvision.ml.channels import get_model_in_channels
 
 
 def resolve_stride(tile_size: int, stride: int | float | None) -> int:

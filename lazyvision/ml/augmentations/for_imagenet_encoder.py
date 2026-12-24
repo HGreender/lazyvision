@@ -221,3 +221,13 @@ def get_lungs_imagenet_encoder_augmentation(
             A.Normalize(mean=IMAGENET_MEAN, std=IMAGENET_STD),
             ToTensorV2(),
         ])
+
+
+# Канальный контракт: output_channels — число каналов, которое выход пайплайна
+# отдаёт модели (используется lazyvision.ml.channels.resolve_augmentation при
+# подборе пайплайна под число каналов модели).
+get_manga_panel_bubble_augmentation.output_channels = 1  # ToGray -> 1 канал
+get_grayscale_imagenet_augmentation.output_channels = 1  # ToGray -> 1 канал
+get_coarse_prior_augmentation.output_channels = 2  # [grayscale, coarse prior]
+get_imagenet_encoder_augmentation.output_channels = 3
+get_lungs_imagenet_encoder_augmentation.output_channels = 3
